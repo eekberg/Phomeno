@@ -1,0 +1,463 @@
+import { parseFile } from 'music-metadata';
+import NodeID3 from 'node-id3';
+import { createHash } from 'node:crypto';
+import fs from 'fs-extra';
+import path from 'node:path';
+import type { Release } from '../session/schema';
+import { fetchDiscogsReleaseMetadata } from '../metadata/discogs';
+import { LibraryIndexSchema, type LibraryEntry } from './schema';
+
+const sidecarFileName = '.dubripper-release.json';
+const supportedAudioExtensions = new Set(['.mp3']);
+const artworkFileNames = ['cover.jpg', 'cover.jpeg', 'cover.png', 'folder.jpg', 'folder.jpeg', 'folder.png', 'front.jpg', 'front.jpeg', 'front.png'];
+
+type ImportedTrackMetadata = {
+  filePath: string;
+  fileName: string;
+  artist: string | undefined;
+  albumArtist: string | undefined;
+  album: string | undefined;
+  year: number | undefined;
+  genre: string[] | undefined;
+  label: string | undefined;
+  title: string | undefined;
+  duration: number;
+  trackNumber: number;
+  folderName: string;
+  artworkData?: Uint8Array;
+  artworkFormat?: string;
+};
+
+type ImportedEntryGroup = {
+  groupKey: string;
+  basePath: string;
+  artist: string;
+  album: string;
+  year: number | undefined;
+  label: string | undefined;
+  genre: string[] | undefined;
+  tracks: ImportedTrackMetadata[];
+};
+
+function createLibraryId(basePath: string, artist: string, album: string): string {
+  return createHash('sha1').update(`${basePath}|${artist}|${album}`).digest('hex').slice(0, 16);
+}
+
+function sanitizeText(value: string | undefined, fallback: string): string {
+  const normalized = value?.trim();
+  return normalized ? normalized : fallback;
+}
+
+function inferTrackNumber(fileName: string, fallback: number): number {
+  const match = fileName.match(/^(\d{1,2})/);
+  return match ? Number(match[1]) : fallback;
+}
+
+function normalizePath(value: string): string {
+  return value.replaceAll('\\', '/');
+}
+
+function commonDirectoryPath(filePaths: string[]): string {
+  const normalizedPaths = filePaths.map((filePath) => normalizePath(path.dirname(filePath)));
+  if (normalizedPaths.length === 0) {
+    return '';
+  }
+
+  const sharedSegments = normalizedPaths[0].split('/');
+  for (const currentPath of normalizedPaths.slice(1)) {
+    const currentSegments = currentPath.split('/');
+    let index = 0;
+    while (index < sharedSegments.length && index < currentSegments.length && sharedSegments[index] === currentSegments[index]) {
+      index += 1;
+    }
+
+    sharedSegments.splice(index);
+  }
+
+  if (sharedSegments.length === 0) {
+    return path.dirname(filePaths[0]);
+  }
+
+  const sharedPath = sharedSegments.join('/');
+  return process.platform === 'win32' ? sharedPath.replaceAll('/', '\\') : sharedPath;
+}
+
+function mergeGenres(groups: string[][]): string[] | undefined {
+  const merged = [...new Set(groups.flat().map((value) => value.trim()).filter(Boolean))];
+  return merged.length > 0 ? merged : undefined;
+}
+
+function normalizePathForComparison(filePath: string): string {
+  return path.resolve(filePath).replaceAll('\\', '/').toLowerCase();
+}
+
+function isWithinImportRoot(filePath: string, rootPath: string): boolean {
+  const normalizedFilePath = normalizePathForComparison(filePath);
+  const normalizedRootPath = normalizePathForComparison(rootPath).replace(/\/+$/, '');
+  return normalizedFilePath === normalizedRootPath || normalizedFilePath.startsWith(`${normalizedRootPath}/`);
+}
+
+async function collectAudioFiles(rootPath: string): Promise<string[]> {
+  const entries = await fs.readdir(rootPath, { withFileTypes: true });
+  const nestedFiles = await Promise.all(
+    entries.map(async (entry) => {
+      const fullPath = path.join(rootPath, entry.name);
+      if (entry.isDirectory()) {
+        return collectAudioFiles(fullPath);
+      }
+
+      if (!entry.isFile() || !supportedAudioExtensions.has(path.extname(entry.name).toLowerCase())) {
+        return [];
+      }
+
+      return [fullPath];
+    })
+  );
+
+  return nestedFiles.flat();
+}
+
+async function findArtworkPath(folderPath: string): Promise<string | undefined> {
+  for (const fileName of artworkFileNames) {
+    const filePath = path.join(folderPath, fileName);
+    if (await fs.pathExists(filePath)) {
+      return filePath;
+    }
+  }
+
+  return undefined;
+}
+
+function extensionForArtworkFormat(format: string | undefined): string {
+  switch (format) {
+    case 'image/jpeg':
+    case 'image/jpg':
+      return '.jpg';
+    case 'image/png':
+      return '.png';
+    case 'image/webp':
+      return '.webp';
+    default:
+      return '.jpg';
+  }
+}
+
+async function extractEmbeddedArtwork(
+  cacheDirectoryPath: string,
+  entryId: string,
+  trackMetadata: ImportedTrackMetadata[]
+): Promise<string | undefined> {
+  const picture = trackMetadata.find((track) => track.artworkData)?.artworkData;
+  const pictureFormat = trackMetadata.find((track) => track.artworkData)?.artworkFormat;
+  if (!picture) {
+    return undefined;
+  }
+
+  await fs.ensureDir(cacheDirectoryPath);
+  const targetFilePath = path.join(cacheDirectoryPath, `${entryId}${extensionForArtworkFormat(pictureFormat)}`);
+  await fs.writeFile(targetFilePath, picture);
+  return targetFilePath;
+}
+
+async function writeEntryTags(entry: LibraryEntry): Promise<void> {
+  for (const track of entry.tracks) {
+    const filePath = path.isAbsolute(track.file) ? track.file : path.join(entry.path, track.file);
+    if (path.extname(filePath).toLowerCase() !== '.mp3') {
+      continue;
+    }
+
+    if (!(await fs.pathExists(filePath))) {
+      continue;
+    }
+
+    const updated = NodeID3.update(
+      {
+        title: track.title,
+        artist: entry.artist,
+        album: entry.album,
+        year: entry.year ? String(entry.year) : undefined,
+        genre: entry.genre?.join('/'),
+        publisher: entry.label,
+        trackNumber: `${track.track_number}/${entry.tracks.length}`,
+        image: entry.artworkPath
+      },
+      filePath
+    );
+
+    if (!updated) {
+      throw new Error(`Failed to write MP3 tags for ${path.basename(filePath)}.`);
+    }
+  }
+}
+
+async function createEntriesFromFolder(folderPath: string, cacheDirectoryPath: string): Promise<LibraryEntry[]> {
+  const audioFiles = (await collectAudioFiles(folderPath)).sort((left, right) => left.localeCompare(right));
+  if (audioFiles.length === 0) {
+    return [];
+  }
+
+  const trackMetadata = await Promise.all<ImportedTrackMetadata>(
+    audioFiles.map(async (filePath, index) => {
+      const metadata = await parseFile(filePath);
+      const fileName = path.basename(filePath);
+      const folderName = path.basename(path.dirname(filePath));
+      const picture = metadata.common.picture?.[0];
+
+      return {
+        filePath,
+        fileName,
+        artist: metadata.common.artist,
+        albumArtist: metadata.common.albumartist,
+        album: metadata.common.album,
+        year: metadata.common.year,
+        genre: metadata.common.genre,
+        label: metadata.common.label?.[0],
+        title: metadata.common.title,
+        duration: Math.round(metadata.format.duration ?? 0),
+        trackNumber: metadata.common.track.no ?? inferTrackNumber(fileName, index + 1),
+        folderName,
+        artworkData: picture?.data,
+        artworkFormat: picture?.format
+      };
+    })
+  );
+
+  const groups = trackMetadata.reduce<Map<string, ImportedEntryGroup>>((accumulator, track) => {
+    const groupArtist = sanitizeText(track.albumArtist ?? track.artist, path.basename(path.dirname(track.filePath)) || 'Unknown Artist');
+    const explicitAlbum = track.album?.trim();
+    const groupAlbum = explicitAlbum ? explicitAlbum : sanitizeText(track.title, path.parse(track.fileName).name);
+    const groupKey = explicitAlbum ? `${groupArtist}::${groupAlbum}` : `single::${track.filePath}`;
+    const existingGroup = accumulator.get(groupKey);
+
+    if (existingGroup) {
+      existingGroup.tracks.push(track);
+      if (!existingGroup.year && track.year) {
+        existingGroup.year = track.year;
+      }
+      if (!existingGroup.label && track.label) {
+        existingGroup.label = track.label;
+      }
+      existingGroup.genre = mergeGenres([
+        existingGroup.genre ?? [],
+        track.genre ?? []
+      ]);
+      return accumulator;
+    }
+
+    accumulator.set(groupKey, {
+      groupKey,
+      basePath: path.dirname(track.filePath),
+      artist: groupArtist,
+      album: groupAlbum,
+      year: track.year,
+      label: track.label,
+      genre: track.genre,
+      tracks: [track]
+    });
+
+    return accumulator;
+  }, new Map());
+
+  return Promise.all(
+    [...groups.values()].map(async (group) => {
+      const basePath = commonDirectoryPath(group.tracks.map((track) => track.filePath)) || group.basePath || folderPath;
+      const entryId = createLibraryId(basePath, group.artist, group.album);
+      const artworkPath = await findArtworkPath(basePath) ?? await extractEmbeddedArtwork(cacheDirectoryPath, entryId, group.tracks);
+
+      return {
+        id: entryId,
+        discogs_release_id: undefined,
+        artist: group.artist,
+        album: group.album,
+        year: group.year,
+        label: group.label,
+        genre: group.genre,
+        path: basePath,
+        artworkSeed: `${group.artist}-${group.album}`,
+        artworkPath,
+        tracks: [...group.tracks]
+          .sort((left, right) => left.trackNumber - right.trackNumber || left.fileName.localeCompare(right.fileName))
+          .map((track, index) => ({
+            track_number: track.trackNumber || index + 1,
+            title: sanitizeText(track.title, path.parse(track.fileName).name),
+            duration: track.duration,
+            file: path.relative(basePath, track.filePath)
+          }))
+      } satisfies LibraryEntry;
+    })
+  );
+}
+
+function createLibraryEntry(release: Release): LibraryEntry {
+  return {
+    ...release,
+    id: `${release.discogs_release_id}-${release.artist}-${release.album}`,
+    artworkSeed: `${release.artist}-${release.album}`
+  };
+}
+
+function mergeReleaseIntoEntry(entry: LibraryEntry, release: Release): LibraryEntry {
+  return {
+    ...entry,
+    artist: release.artist,
+    album: release.album,
+    year: release.year,
+    label: release.label,
+    genre: release.genre,
+    artworkSeed: `${release.artist}-${release.album}`,
+    tracks: entry.tracks.map((track, index) => ({
+      ...track,
+      title: release.tracks[index]?.title ?? track.title
+    }))
+  };
+}
+
+export class LibraryManager {
+  private readonly indexFilePath: string;
+  private readonly artworkCacheDirectoryPath: string;
+  private entries: LibraryEntry[] = [];
+
+  constructor(indexFilePath: string) {
+    this.indexFilePath = indexFilePath;
+    this.artworkCacheDirectoryPath = path.join(path.dirname(indexFilePath), 'artwork-cache');
+  }
+
+  async initialize(): Promise<LibraryEntry[]> {
+    if (await fs.pathExists(this.indexFilePath)) {
+      const existing = await fs.readJson(this.indexFilePath);
+      this.entries = LibraryIndexSchema.parse(existing).entries;
+      return this.entries;
+    }
+
+    this.entries = [];
+    await this.saveIndex();
+    return this.entries;
+  }
+
+  getEntries(): LibraryEntry[] {
+    return this.entries;
+  }
+
+  async importReleases(releases: Release[]): Promise<LibraryEntry[]> {
+    for (const release of releases) {
+      const exists = this.entries.some(
+        (entry) => entry.discogs_release_id === release.discogs_release_id && entry.path === release.path
+      );
+
+      if (!exists) {
+        this.entries.unshift(createLibraryEntry(release));
+      }
+    }
+
+    await this.saveIndex();
+    await Promise.all(this.entries.map((entry) => this.saveSidecar(entry)));
+    return this.entries;
+  }
+
+  async upsertEntry(entry: LibraryEntry): Promise<LibraryEntry[]> {
+    await writeEntryTags(entry);
+
+    const index = this.entries.findIndex((currentEntry) => currentEntry.id === entry.id);
+
+    if (index >= 0) {
+      this.entries[index] = entry;
+    } else {
+      this.entries.unshift(entry);
+    }
+
+    await this.saveIndex();
+    await this.saveSidecar(entry);
+    return this.entries;
+  }
+
+  async importFolder(folderPath: string): Promise<LibraryEntry[]> {
+    const importedEntries = await createEntriesFromFolder(folderPath, this.artworkCacheDirectoryPath);
+    if (importedEntries.length === 0) {
+      return this.entries;
+    }
+
+    this.entries = this.entries.filter(
+      (entry) => entry.discogs_release_id || !isWithinImportRoot(entry.path, folderPath)
+    );
+
+    for (const importedEntry of importedEntries) {
+      const index = this.entries.findIndex((entry) => entry.id === importedEntry.id || (entry.path === importedEntry.path && entry.artist === importedEntry.artist && entry.album === importedEntry.album));
+      if (index >= 0) {
+        this.entries[index] = {
+          ...this.entries[index],
+          ...importedEntry,
+          id: this.entries[index].id,
+          discogs_release_id: this.entries[index].discogs_release_id,
+          artworkPath: this.entries[index].artworkPath ?? importedEntry.artworkPath
+        };
+      } else {
+        this.entries.unshift(importedEntry);
+      }
+    }
+
+    await this.saveIndex();
+    await Promise.all(this.entries.map((entry) => this.saveSidecar(entry)));
+    return this.entries;
+  }
+
+  async assignArtwork(entryId: string, sourceFilePath: string): Promise<LibraryEntry[]> {
+    const index = this.entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) {
+      return this.entries;
+    }
+
+    const currentEntry = this.entries[index];
+    const extension = path.extname(sourceFilePath) || '.jpg';
+    const targetFilePath = path.join(currentEntry.path, `cover${extension.toLowerCase()}`);
+
+    await fs.ensureDir(currentEntry.path);
+    await fs.copy(sourceFilePath, targetFilePath, { overwrite: true });
+
+    this.entries[index] = {
+      ...currentEntry,
+      artworkPath: targetFilePath
+    };
+
+    await writeEntryTags(this.entries[index]);
+
+    await this.saveIndex();
+    await this.saveSidecar(this.entries[index]);
+    return this.entries;
+  }
+
+  async refreshFromDiscogs(entryId: string): Promise<LibraryEntry[]> {
+    const index = this.entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) {
+      return this.entries;
+    }
+
+    const currentEntry = this.entries[index];
+    if (!currentEntry.discogs_release_id) {
+      return this.entries;
+    }
+
+    const refreshedRelease = await fetchDiscogsReleaseMetadata(currentEntry.discogs_release_id);
+    if (!refreshedRelease) {
+      return this.entries;
+    }
+
+    this.entries[index] = mergeReleaseIntoEntry(currentEntry, refreshedRelease);
+    await this.saveIndex();
+    await this.saveSidecar(this.entries[index]);
+    return this.entries;
+  }
+
+  private async saveIndex(): Promise<void> {
+    await fs.ensureDir(path.dirname(this.indexFilePath));
+    await fs.writeJson(this.indexFilePath, { entries: this.entries }, { spaces: 2 });
+  }
+
+  private async saveSidecar(entry: LibraryEntry): Promise<void> {
+    try {
+      await fs.ensureDir(entry.path);
+      await fs.writeJson(path.join(entry.path, `${entry.id}-${sidecarFileName}`), entry, { spaces: 2 });
+    } catch {
+      // Index persistence is authoritative; sidecars are best-effort until real tag writing is added.
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "fields": {
+    "artist": "{artist}",
+    "album": "{album}",
+    "year": "{year}",
+    "tracks": "{tracks}"
+  }
+}
