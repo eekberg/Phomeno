@@ -157,6 +157,8 @@ select {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  display: inline-grid;
+  place-items: center;
   line-height: 1;
   font-size: 0.78rem;
 }
@@ -195,10 +197,14 @@ select {
   app-region: no-drag;
 }
 
-.tabbar__tab--settings {
+.tabbar__tab.tabbar__tab--settings {
   margin-left: auto;
   width: 2rem;
-  padding: 0.45rem 0;
+  height: 2rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
   color: var(--muted);
 }
 
@@ -776,10 +782,13 @@ select {
   min-width: 5.8rem;
 }
 
-.library-player__icon {
+.button.library-player__icon {
   min-width: 2.7rem;
   width: 2.7rem;
-  padding: 0.62rem 0;
+  height: 2.7rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   font-family: var(--font-display);
   font-size: 0.98rem;
   line-height: 1;
@@ -876,10 +885,14 @@ select {
   background: var(--bg-softest);
 }
 
-.library-track-row__preview {
+.button.library-track-row__preview {
   min-width: 2.4rem;
   width: 2.4rem;
-  padding: 0.5rem 0;
+  height: 2.4rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
 }
 
 .library-track-row__preview--active {
@@ -1024,8 +1037,94 @@ select {
 }
 
 .match-card--active {
-  border-color: rgba(134, 215, 200, 0.35);
-  background: rgba(134, 215, 200, 0.1);
+  border-color: rgba(134, 215, 200, 0.65);
+  background: rgba(134, 215, 200, 0.14);
+  box-shadow: 0 0 0 2px rgba(134, 215, 200, 0.35), 0 6px 18px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
+}
+
+.match-card__cover {
+  width: 64px;
+  height: 64px;
+  border-radius: 0.55rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-softest);
+  border: 1px solid var(--line);
+}
+
+.match-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.match-card__source {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+}
+
+.match-card__source--musicbrainz {
+  background: rgba(186, 71, 100, 0.18);
+  color: #f0a5b5;
+}
+
+.match-card__source--freedb {
+  background: rgba(110, 168, 254, 0.18);
+  color: #b3cdfb;
+}
+
+.match-card__source--discogs {
+  background: rgba(0, 0, 0, 0.35);
+  color: #e6e6e6;
+}
+
+.match-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.tag-row--small {
+  margin-top: 0.2rem;
+}
+
+.tag-chip--small {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.45rem;
+}
+
+.tag-chip--style {
+  background: rgba(186, 142, 218, 0.14);
+  color: #d3b6ed;
+}
+
+.discogs-release__cover {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line);
+  margin-bottom: 0.75rem;
+  background: var(--bg-softest);
+}
+
+.discogs-release__notes {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: pre-wrap;
 }
 
 .match-card__score {
@@ -1981,6 +2080,394 @@ select {
   }
 
   .digitize-layout {
+    grid-template-columns: 1fr;
+  }
+}
+/* ── System requirements / external tools panel ─────────────────────────── */
+.tool-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+.tool-group {
+  margin-top: 1.25rem;
+}
+
+.tool-group__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.tool-group__heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.tool-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.tool-status--ok {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.08);
+}
+
+.tool-status--missing {
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.tool-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tool-row {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.tool-row--ok {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.06);
+}
+
+.tool-row--missing {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.tool-row__main {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.tool-row__icon {
+  font-size: 1.1rem;
+  line-height: 1.2;
+  width: 1.25rem;
+  text-align: center;
+  opacity: 0.9;
+}
+
+.tool-row--ok .tool-row__icon { color: #4ade80; }
+.tool-row--missing .tool-row__icon { color: #6b7280; }
+
+.tool-row__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.tool-row__version {
+  font-size: 0.78rem;
+  opacity: 0.65;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.tool-row__notes {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin-top: 0.2rem;
+}
+
+.tool-row__install {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.7rem;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 0.82rem;
+}
+
+.tool-row__install code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: #fbbf24;
+}
+
+.error-text {
+  color: #f87171;
+  margin: 0.5rem 0;
+}
+
+.muted {
+  opacity: 0.6;
+  font-size: 0.9rem;
+}
+
+/* ── Library editor: edit-mode revamp ────────────────────────────────────── */
+.library-editor__cover {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 12px;
+  cursor: default;
+  position: relative;
+  display: block;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.library-editor__cover:disabled {
+  cursor: default;
+}
+
+.library-editor__cover--editable {
+  cursor: pointer;
+  outline: 2px dashed rgba(99, 179, 237, 0.0);
+  transition: outline-color 0.15s ease, transform 0.15s ease;
+}
+
+.library-editor__cover--editable:hover,
+.library-editor__cover--editable:focus-visible {
+  outline-color: rgba(99, 179, 237, 0.7);
+  transform: translateY(-1px);
+}
+
+.library-editor__cover-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.library-editor__cover--editable:hover .library-editor__cover-overlay,
+.library-editor__cover--editable:focus-visible .library-editor__cover-overlay {
+  opacity: 1;
+}
+
+.library-editor__header-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.9rem;
+  margin: 0.25rem 0 0.6rem;
+}
+
+.library-editor__field--album,
+.library-editor__field--artist,
+.library-editor__field--genres {
+  grid-column: 1 / -1;
+}
+
+.library-editor__hero--editing .library-editor__meta h2 {
+  display: none;
+}
+
+.library-track-row__title {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text, inherit);
+}
+
+/* ── Generic modal ───────────────────────────────────────────────────────── */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+}
+
+.modal-card {
+  background: var(--color-panel, #1f2230);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 1.5rem;
+  width: min(420px, 100%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal-card__header h3 {
+  margin: 0 0 0.35rem;
+}
+
+.modal-card__header p {
+  margin: 0 0 1rem;
+}
+
+.modal-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ── Library editor: inline editable text fields ─────────────────────────── */
+.library-editor__inline-input {
+  display: inline-block;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.1rem 0.4rem;
+  margin: -0.1rem -0.4rem;
+  border-radius: 6px;
+  width: auto;
+  min-width: 4ch;
+  max-width: 100%;
+  box-sizing: content-box;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.library-editor__inline-input:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.library-editor__inline-input:focus {
+  outline: none;
+  background: rgba(99, 179, 237, 0.08);
+  border-color: rgba(99, 179, 237, 0.55);
+}
+
+/* Album title: behaves like the h2 it replaces */
+.library-editor__inline-input--album {
+  display: block;
+  width: 100%;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin: 0 0 0.35rem;
+  padding: 0.15rem 0.45rem;
+}
+
+/* Artist headline */
+.library-editor__inline-input--artist {
+  display: block;
+  width: 100%;
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+}
+
+/* Inline chips: year / label / genres render side-by-side like the spans they replace */
+.library-editor__inline-input--year {
+  width: 6ch;
+}
+
+.library-editor__inline-input--label {
+  min-width: 10ch;
+  width: auto;
+}
+
+.library-editor__inline-input--genres {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+
+/* When editing, give the facts row some breathing space so the inputs don't collide */
+.library-editor__hero--editing .library-editor__facts {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.library-track-row__title-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+/* ── Library editor: advanced metadata disclosure ────────────────────────── */
+.library-editor__advanced {
+  margin-top: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 0.25rem 0.9rem;
+}
+
+.library-editor__advanced > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.55rem 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  user-select: none;
+}
+
+.library-editor__advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.library-editor__advanced > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 0.45rem;
+  transition: transform 0.15s ease;
+}
+
+.library-editor__advanced[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.library-editor__advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  padding: 0.5rem 0.25rem 0.85rem;
+}
+
+.library-editor__advanced-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.library-editor__advanced-grid__readonly input {
+  opacity: 0.7;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.85rem;
+}
+
+.library-editor__advanced-grid textarea {
+  resize: vertical;
+  min-height: 2.5rem;
+  font: inherit;
+}
+
+@media (max-width: 720px) {
+  .library-editor__advanced-grid {
     grid-template-columns: 1fr;
   }
 }

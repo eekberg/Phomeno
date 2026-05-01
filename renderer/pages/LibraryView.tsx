@@ -30,6 +30,8 @@ interface LibraryViewProps {
   onUpdateEntry: (entryId: string, updater: (entry: LibraryEntry) => LibraryEntry) => void;
   onImportFolder: () => void | Promise<void>;
   onPickArtwork: (entryId: string) => void | Promise<void>;
+  onFetchArtworkOnline: (entryId: string) => void | Promise<void>;
+  onClearSaveState: () => void;
   onRefreshFromDiscogs: (entryId: string) => void | Promise<void>;
   player: PlayerState;
 }
@@ -76,12 +78,13 @@ function buildBrowseGroups(entries: LibraryEntry[], groupMode: LibraryGroupMode)
     .sort((left, right) => left.title.localeCompare(right.title));
 }
 
-export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry, onImportFolder, onPickArtwork, onRefreshFromDiscogs, player }: LibraryViewProps) {
+export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry, onImportFolder, onPickArtwork, onFetchArtworkOnline, onRefreshFromDiscogs, onClearSaveState, player }: LibraryViewProps) {
   const [groupMode, setGroupMode] = useState<LibraryGroupMode>('album');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(entries[0]?.id ?? null);
   const [search, setSearch] = useState('');
   const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -125,6 +128,8 @@ export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry
 
   useEffect(() => {
     setIsEditingDetails(false);
+    setCoverPickerOpen(false);
+    onClearSaveState();
   }, [selectedEntryId, selectedGroupId]);
 
   const selectedEntry = selectedGroup?.entries.find((entry) => entry.id === selectedEntryId)
@@ -201,32 +206,123 @@ export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry
         <section className="panel library-editor-panel">
           {selectedGroup && selectedEntry ? (
             <>
-              <div className="library-editor__hero">
-                {artworkSource(selectedEntry) ? (
-                  <img
-                    className="library-editor__art library-editor__art--image"
-                    src={artworkSource(selectedEntry) ?? ''}
-                    alt={`${selectedEntry.album} cover`}
-                  />
-                ) : (
-                  <div className="library-editor__art" style={artworkStyle(selectedEntry.artworkSeed)}>
-                    <span>{initialsFor(selectedEntry.album)}</span>
-                  </div>
-                )}
+              <div className={`library-editor__hero${isEditingDetails ? ' library-editor__hero--editing' : ''}`}>
+                <button
+                  type="button"
+                  className={`library-editor__cover${isEditingDetails ? ' library-editor__cover--editable' : ''}`}
+                  onClick={() => isEditingDetails && bridgeAvailable && setCoverPickerOpen(true)}
+                  disabled={!isEditingDetails}
+                  aria-label={isEditingDetails ? 'Change cover art' : `${selectedEntry.album} cover art`}
+                  title={isEditingDetails ? 'Click to change cover art' : undefined}
+                >
+                  {artworkSource(selectedEntry) ? (
+                    <img
+                      className="library-editor__art library-editor__art--image"
+                      src={artworkSource(selectedEntry) ?? ''}
+                      alt={`${selectedEntry.album} cover`}
+                    />
+                  ) : (
+                    <div className="library-editor__art" style={artworkStyle(selectedEntry.artworkSeed)}>
+                      <span>{initialsFor(selectedEntry.album)}</span>
+                    </div>
+                  )}
+                  {isEditingDetails ? <span className="library-editor__cover-overlay">Change cover</span> : null}
+                </button>
 
                 <div className="library-editor__meta">
                   <div className="eyebrow">Release</div>
-                  <h2>{selectedEntry.album}</h2>
+
+                  {isEditingDetails ? (
+                    <input
+                      className="library-editor__inline-input library-editor__inline-input--album"
+                      type="text"
+                      value={selectedEntry.album}
+                      placeholder="Album title"
+                      aria-label="Album title"
+                      onChange={(event) =>
+                        onUpdateEntry(selectedEntry.id, (entry) => ({ ...entry, album: event.target.value }))
+                      }
+                    />
+                  ) : (
+                    <h2>{selectedEntry.album}</h2>
+                  )}
+
                   <div className="library-editor__summary">
-                    <div className="library-editor__headline">{selectedEntry.artist}</div>
+                    {isEditingDetails ? (
+                      <input
+                        className="library-editor__inline-input library-editor__inline-input--artist"
+                        type="text"
+                        value={selectedEntry.artist}
+                        placeholder="Artist"
+                        aria-label="Artist"
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({ ...entry, artist: event.target.value }))
+                        }
+                      />
+                    ) : (
+                      <div className="library-editor__headline">{selectedEntry.artist}</div>
+                    )}
+
                     <div className="library-editor__facts">
-                      <span>{selectedEntry.year ?? 'Unknown year'}</span>
-                      {selectedEntry.label ? <span>{selectedEntry.label}</span> : null}
-                      {(selectedEntry.genre ?? []).map((genre) => (
-                        <span key={genre}>{genre}</span>
-                      ))}
+                      {isEditingDetails ? (
+                        <input
+                          className="library-editor__inline-input library-editor__inline-input--year"
+                          type="number"
+                          value={selectedEntry.year ?? ''}
+                          placeholder="Year"
+                          aria-label="Year"
+                          onChange={(event) =>
+                            onUpdateEntry(selectedEntry.id, (entry) => ({
+                              ...entry,
+                              year: event.target.value ? Number(event.target.value) : undefined
+                            }))
+                          }
+                        />
+                      ) : (
+                        <span>{selectedEntry.year ?? 'Unknown year'}</span>
+                      )}
+
+                      {isEditingDetails ? (
+                        <input
+                          className="library-editor__inline-input library-editor__inline-input--label"
+                          type="text"
+                          value={selectedEntry.label ?? ''}
+                          placeholder="Label"
+                          aria-label="Label"
+                          onChange={(event) =>
+                            onUpdateEntry(selectedEntry.id, (entry) => ({
+                              ...entry,
+                              label: event.target.value || undefined
+                            }))
+                          }
+                        />
+                      ) : selectedEntry.label ? (
+                        <span>{selectedEntry.label}</span>
+                      ) : null}
+
+                      {isEditingDetails ? (
+                        <input
+                          className="library-editor__inline-input library-editor__inline-input--genres"
+                          type="text"
+                          value={(selectedEntry.genre ?? []).join(', ')}
+                          placeholder="Genres (comma separated)"
+                          aria-label="Genres"
+                          onChange={(event) =>
+                            onUpdateEntry(selectedEntry.id, (entry) => ({
+                              ...entry,
+                              genre: event.target.value
+                                .split(',')
+                                .map((value) => value.trim())
+                                .filter(Boolean)
+                            }))
+                          }
+                        />
+                      ) : (
+                        (selectedEntry.genre ?? []).map((genre) => <span key={genre}>{genre}</span>)
+                      )}
                     </div>
                   </div>
+
                   {selectedSaveState?.message ? (
                     <div
                       className={`library-save-state library-save-state--${selectedSaveState.status}`}
@@ -235,33 +331,152 @@ export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry
                       {selectedSaveState.message}
                     </div>
                   ) : null}
+
                   <div className="button-row button-row--left">
                     <button
                       className={`button${isEditingDetails ? ' button--primary' : ''}`}
                       type="button"
-                      onClick={() => setIsEditingDetails((current) => !current)}
+                      onClick={() =>
+                        setIsEditingDetails((current) => {
+                          if (current) {
+                            onClearSaveState();
+                          }
+                          return !current;
+                        })
+                      }
                     >
-                      {isEditingDetails ? 'Hide Details' : 'Edit Details'}
+                      {isEditingDetails ? 'Done' : 'Edit'}
                     </button>
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={!bridgeAvailable}
-                      onClick={() => onPickArtwork(selectedEntry.id)}
-                    >
-                      {selectedEntry.artworkPath ? 'Change Cover Art' : 'Add Cover Art'}
-                    </button>
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={!bridgeAvailable || !selectedEntry.discogs_release_id}
-                      onClick={() => onRefreshFromDiscogs(selectedEntry.id)}
-                    >
-                      Refresh From Discogs
-                    </button>
+                    {isEditingDetails ? (
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={!bridgeAvailable || !selectedEntry.discogs_release_id}
+                        onClick={() => onRefreshFromDiscogs(selectedEntry.id)}
+                        title={
+                          selectedEntry.discogs_release_id
+                            ? 'Re-fetch metadata from Discogs'
+                            : 'No Discogs release linked to this entry'
+                        }
+                      >
+                        Refresh from Discogs
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </div>
+
+              {isEditingDetails ? (
+                <details className="library-editor__advanced">
+                  <summary>Advanced metadata</summary>
+                  <div className="library-editor__advanced-grid">
+                    <label className="field">
+                      <span>Catalog #</span>
+                      <input
+                        type="text"
+                        value={selectedEntry.catalog_number ?? ''}
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            catalog_number: event.target.value || undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Country</span>
+                      <input
+                        type="text"
+                        value={selectedEntry.country ?? ''}
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            country: event.target.value || undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Format</span>
+                      <input
+                        type="text"
+                        value={selectedEntry.format ?? ''}
+                        placeholder="e.g. CD, Album, Reissue"
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            format: event.target.value || undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>MusicBrainz release ID</span>
+                      <input
+                        type="text"
+                        value={selectedEntry.musicbrainz_release_id ?? ''}
+                        placeholder="e.g. f25d6e0a-…"
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            musicbrainz_release_id: event.target.value || undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Discogs release ID</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={selectedEntry.discogs_release_id ?? ''}
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            discogs_release_id: event.target.value
+                              ? Number(event.target.value)
+                              : undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field library-editor__advanced-grid__wide">
+                      <span>Styles (comma separated)</span>
+                      <input
+                        type="text"
+                        value={(selectedEntry.styles ?? []).join(', ')}
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            styles: event.target.value
+                              .split(',')
+                              .map((value) => value.trim())
+                              .filter(Boolean)
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field library-editor__advanced-grid__wide">
+                      <span>Notes</span>
+                      <textarea
+                        rows={3}
+                        value={selectedEntry.notes ?? ''}
+                        placeholder="Free-form notes about this release"
+                        onChange={(event) =>
+                          onUpdateEntry(selectedEntry.id, (entry) => ({
+                            ...entry,
+                            notes: event.target.value || undefined
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="field library-editor__advanced-grid__wide library-editor__advanced-grid__readonly">
+                      <span>Folder on disk</span>
+                      <input type="text" value={selectedEntry.path} readOnly />
+                    </label>
+                  </div>
+                </details>
+              ) : null}
 
               {groupMode === 'artist' && selectedGroup.entries.length > 1 ? (
                 <div className="library-group-picker">
@@ -297,120 +512,110 @@ export function LibraryView({ entries, bridgeAvailable, saveState, onUpdateEntry
                 </div>
               ) : null}
 
-              {isEditingDetails ? (
-                <div className="library-editor__fields" aria-label="Edit release details">
-                  <label className="field">
-                    <span>Artist</span>
-                    <input
-                      type="text"
-                      value={selectedEntry.artist}
-                      onChange={(event) =>
-                        onUpdateEntry(selectedEntry.id, (entry) => ({ ...entry, artist: event.target.value }))
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Album</span>
-                    <input
-                      type="text"
-                      value={selectedEntry.album}
-                      onChange={(event) =>
-                        onUpdateEntry(selectedEntry.id, (entry) => ({ ...entry, album: event.target.value }))
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Year</span>
-                    <input
-                      type="number"
-                      value={selectedEntry.year ?? ''}
-                      onChange={(event) =>
-                        onUpdateEntry(selectedEntry.id, (entry) => ({
-                          ...entry,
-                          year: event.target.value ? Number(event.target.value) : undefined
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Label</span>
-                    <input
-                      type="text"
-                      value={selectedEntry.label ?? ''}
-                      onChange={(event) =>
-                        onUpdateEntry(selectedEntry.id, (entry) => ({ ...entry, label: event.target.value || undefined }))
-                      }
-                    />
-                  </label>
-                  <label className="field library-editor__genres">
-                    <span>Genres</span>
-                    <input
-                      type="text"
-                      value={(selectedEntry.genre ?? []).join(', ')}
-                      onChange={(event) =>
-                        onUpdateEntry(selectedEntry.id, (entry) => ({
-                          ...entry,
-                          genre: event.target.value
-                            .split(',')
-                            .map((value) => value.trim())
-                            .filter(Boolean)
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-              ) : null}
-
               <div className="library-track-editor">
                 <div className="library-track-list">
-                  {selectedEntry.tracks.map((track, index) => (
-                    <div className="library-track-row" key={`${selectedEntry.id}-${track.track_number}`}>
-                      <strong>{String(track.track_number).padStart(2, '0')}</strong>
-                      <button
-                        className={`button button--ghost library-track-row__preview${
-                          player.nowPlaying?.entry.id === selectedEntry.id && player.nowPlaying.trackIndex === index
-                            ? ' library-track-row__preview--active'
-                            : ''
-                        }`}
-                        type="button"
-                        onClick={() => {
-                          const isThisTrack =
-                            player.nowPlaying?.entry.id === selectedEntry.id &&
-                            player.nowPlaying.trackIndex === index;
-                          if (isThisTrack) {
-                            player.togglePlayback();
-                            return;
-                          }
-                          player.playEntry(selectedEntry, index);
-                        }}
-                      >
-                        <FontAwesomeIcon
-                          icon={
-                            player.nowPlaying?.entry.id === selectedEntry.id &&
-                            player.nowPlaying.trackIndex === index &&
-                            player.isPlaying
-                              ? faPause
-                              : faPlay
-                          }
-                        />
-                      </button>
-                      <input
-                        type="text"
-                        value={track.title}
-                        onChange={(event) =>
-                          onUpdateEntry(selectedEntry.id, (entry) => ({
-                            ...entry,
-                            tracks: entry.tracks.map((entryTrack, trackIndex) =>
-                              trackIndex === index ? { ...entryTrack, title: event.target.value } : entryTrack
-                            )
-                          }))
-                        }
-                      />
-                      <small>{Math.floor(track.duration / 60)}:{String(track.duration % 60).padStart(2, '0')}</small>
-                    </div>
-                  ))}
+                  {selectedEntry.tracks.map((track, index) => {
+                    const isThisTrack =
+                      player.nowPlaying?.entry.id === selectedEntry.id &&
+                      player.nowPlaying.trackIndex === index;
+                    const formattedDuration = `${Math.floor(track.duration / 60)}:${String(
+                      track.duration % 60
+                    ).padStart(2, '0')}`;
+                    return (
+                      <div className="library-track-row" key={`${selectedEntry.id}-${track.track_number}`}>
+                        <strong>{String(track.track_number).padStart(2, '0')}</strong>
+                        <button
+                          className={`button button--ghost library-track-row__preview${
+                            isThisTrack ? ' library-track-row__preview--active' : ''
+                          }`}
+                          type="button"
+                          onClick={() => {
+                            if (isThisTrack) {
+                              player.togglePlayback();
+                              return;
+                            }
+                            player.playEntry(selectedEntry, index);
+                          }}
+                        >
+                          <FontAwesomeIcon icon={isThisTrack && player.isPlaying ? faPause : faPlay} />
+                        </button>
+                        {isEditingDetails ? (
+                          <input
+                            className="library-editor__inline-input library-track-row__title-input"
+                            type="text"
+                            value={track.title}
+                            aria-label={`Title for track ${track.track_number}`}
+                            onChange={(event) =>
+                              onUpdateEntry(selectedEntry.id, (entry) => ({
+                                ...entry,
+                                tracks: entry.tracks.map((entryTrack, trackIndex) =>
+                                  trackIndex === index
+                                    ? { ...entryTrack, title: event.target.value }
+                                    : entryTrack
+                                )
+                              }))
+                            }
+                          />
+                        ) : (
+                          <span className="library-track-row__title">{track.title}</span>
+                        )}
+                        <small>{formattedDuration}</small>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
+
+              {coverPickerOpen ? (
+                <div
+                  className="modal-backdrop"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Choose cover art source"
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget) setCoverPickerOpen(false);
+                  }}
+                >
+                  <div className="modal-card">
+                    <div className="modal-card__header">
+                      <h3>Update cover art</h3>
+                      <p className="muted">Choose where to get the new cover from.</p>
+                    </div>
+                    <div className="modal-card__actions">
+                      <button
+                        type="button"
+                        className="button button--primary"
+                        disabled={!bridgeAvailable}
+                        onClick={async () => {
+                          setCoverPickerOpen(false);
+                          await onPickArtwork(selectedEntry.id);
+                        }}
+                      >
+                        Pick a file…
+                      </button>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={!bridgeAvailable}
+                        onClick={async () => {
+                          setCoverPickerOpen(false);
+                          await onFetchArtworkOnline(selectedEntry.id);
+                        }}
+                        title="Search MusicBrainz / Discogs for cover art"
+                      >
+                        Fetch from databases
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost"
+                        onClick={() => setCoverPickerOpen(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : (
             <div className="inspector-empty">

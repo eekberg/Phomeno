@@ -9,7 +9,7 @@ import type {
   SessionSummary
 } from '../core/utils/contracts';
 import type { LibraryEntry } from '../core/library/schema';
-import type { Session } from '../core/session/schema';
+import type { Session, Release } from '../core/session/schema';
 
 const api = {
   getSession: (): Promise<Session> => ipcRenderer.invoke('session:get'),
@@ -19,6 +19,7 @@ const api = {
   importLibraryFolder: (): Promise<LibraryEntry[] | null> => ipcRenderer.invoke('library:import-folder'),
   pickLibraryArtwork: (entryId: string): Promise<LibraryEntry[] | null> => ipcRenderer.invoke('library:pick-artwork', entryId),
   refreshLibraryEntryFromDiscogs: (entryId: string): Promise<LibraryEntry[]> => ipcRenderer.invoke('library:refresh-discogs', entryId),
+  fetchLibraryArtworkOnline: (entryId: string): Promise<{ entries: LibraryEntry[]; updated: boolean; sourceUrl?: string }> => ipcRenderer.invoke('library:fetch-artwork', entryId),
   resetSession: (): Promise<Session> => ipcRenderer.invoke('session:reset'),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke('window:minimize'),
   toggleMaximizeWindow: (): Promise<{ isMaximized: boolean }> => ipcRenderer.invoke('window:toggle-maximize'),
@@ -26,8 +27,10 @@ const api = {
   closeWindow: (): Promise<void> => ipcRenderer.invoke('window:close'),
   toggleDevTools: (): Promise<void> => ipcRenderer.invoke('window:toggle-devtools'),
   detectDisc: (): Promise<DiscInfo> => ipcRenderer.invoke('disc:detect'),
+  detectTools: (): Promise<Array<{ command: string; displayName: string; purpose: 'toc' | 'rip'; available: boolean; version?: string; priority: number; notes?: string; installHint: string }>> => ipcRenderer.invoke('tools:detect'),
   lookupMatches: (disc: DiscInfo, options: RipOptions): Promise<MatchCandidate[]> => ipcRenderer.invoke('metadata:lookup', disc, options),
   searchDiscogs: (query: string, options: RipOptions): Promise<MatchCandidate[]> => ipcRenderer.invoke('discogs:search', query, options?.discogsToken ?? ''),
+  fetchDiscogsRelease: (releaseId: number, token: string): Promise<Release | null> => ipcRenderer.invoke('discogs:fetch-release', releaseId, token),
   startRip: (candidate: MatchCandidate, options: RipOptions): Promise<Session> => ipcRenderer.invoke('rip:start', candidate, options),
   exportSession: (format: ExportFormat): Promise<ExportResult> => ipcRenderer.invoke('export:write', format),
   onRipProgress: (listener: (event: RipProgressEvent) => void) => {

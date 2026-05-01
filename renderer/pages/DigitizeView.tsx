@@ -14,12 +14,12 @@ interface DigitizeViewProps {
   isBusy: boolean;
   progress: RipProgressEvent | null;
   matches: MatchCandidate[];
-  selectedReleaseId: number | null;
+  selectedMatchId: string | null;
   selectedCandidate: MatchCandidate | null;
   options: RipOptions;
   bridgeAvailable: boolean;
   onDetect: () => void;
-  onSelect: (id: number) => void;
+  onSelect: (id: string) => void;
   onOptionsChange: (options: RipOptions) => void;
   onStartRip: () => void;
   onNavigateToSettings: () => void;
@@ -31,7 +31,7 @@ export function DigitizeView({
   isBusy,
   progress,
   matches,
-  selectedReleaseId,
+  selectedMatchId,
   selectedCandidate,
   options,
   bridgeAvailable,
@@ -73,7 +73,7 @@ export function DigitizeView({
               isBusy={isBusy}
               progress={progress}
               matches={matches}
-              selectedReleaseId={selectedReleaseId}
+              selectedMatchId={selectedMatchId}
               options={options}
               onDetect={onDetect}
               onSelect={onSelect}

@@ -15,7 +15,23 @@ export class SessionManager {
   async initialize(): Promise<Session> {
     if (await fs.pathExists(this.sessionFilePath)) {
       const existing = await fs.readJson(this.sessionFilePath);
-      this.currentSession = SessionSchema.parse(existing);
+      // Migrate: legacy sessions stored 0 for non-Discogs releases. Drop those
+      // before validating so the schema can keep its nonnegative-or-undefined
+      // contract clean.
+      if (existing && Array.isArray(existing.releases)) {
+        for (const release of existing.releases) {
+          if (release && release.discogs_release_id === 0) {
+            delete release.discogs_release_id;
+          }
+        }
+      }
+      try {
+        this.currentSession = SessionSchema.parse(existing);
+      } catch (err) {
+        console.warn('[session] could not parse existing session, starting fresh:', err);
+        this.currentSession = this.createEmptySession();
+        await this.save();
+      }
       return this.currentSession;
     }
 

@@ -1,4 +1,5 @@
 import type { RipOptions } from '../../core/utils/contracts';
+import { SystemRequirements } from '../components/SystemRequirements';
 
 interface SettingsViewProps {
   options: RipOptions;
@@ -110,6 +111,8 @@ export function SettingsView({ options, onOptionsChange }: SettingsViewProps) {
           </label>
         </div>
       </section>
+
+      <SystemRequirements />
     </div>
   );
 }

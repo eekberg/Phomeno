@@ -8,7 +8,7 @@ import type {
   SessionSummary
 } from '../core/utils/contracts';
 import type { LibraryEntry } from '../core/library/schema';
-import type { Session } from '../core/session/schema';
+import type { Session, Release } from '../core/session/schema';
 
 declare global {
   interface Window {
@@ -20,6 +20,7 @@ declare global {
       importLibraryFolder(): Promise<LibraryEntry[] | null>;
       pickLibraryArtwork(entryId: string): Promise<LibraryEntry[] | null>;
       refreshLibraryEntryFromDiscogs(entryId: string): Promise<LibraryEntry[]>;
+      fetchLibraryArtworkOnline(entryId: string): Promise<{ entries: LibraryEntry[]; updated: boolean; sourceUrl?: string }>;
       resetSession(): Promise<Session>;
       minimizeWindow(): Promise<void>;
       toggleMaximizeWindow(): Promise<{ isMaximized: boolean }>;
@@ -29,6 +30,7 @@ declare global {
       detectDisc(): Promise<DiscInfo>;
       lookupMatches(disc: DiscInfo, options: RipOptions): Promise<MatchCandidate[]>;
       searchDiscogs(query: string, options: RipOptions): Promise<MatchCandidate[]>;
+      fetchDiscogsRelease(releaseId: number, token: string): Promise<Release | null>;
       startRip(candidate: MatchCandidate, options: RipOptions): Promise<Session>;
       exportSession(format: ExportFormat): Promise<ExportResult>;
       onRipProgress(listener: (event: RipProgressEvent) => void): () => void;

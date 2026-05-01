@@ -9,7 +9,7 @@ import { LibraryManager } from '../core/library/manager';
 import { SessionManager } from '../core/session/sessionManager';
 import { createRipper } from '../core/ripper';
 import { lookupReleaseMatches } from '../core/metadata';
-import { searchDiscogsText } from '../core/metadata/discogs';
+import { searchDiscogsText, fetchDiscogsReleaseMetadata } from '../core/metadata/discogs';
 import { createTaggedRelease } from '../core/tagging/tagger';
 import { writeCsvExport } from '../core/export/csv';
 import { writeJsonExport } from '../core/export/json';
@@ -279,13 +279,31 @@ ipcMain.handle('library:pick-artwork', async (_event, entryId: string) => {
   return libraryManager.assignArtwork(entryId, result.filePaths[0]);
 });
 ipcMain.handle('library:refresh-discogs', async (_event, entryId: string) => libraryManager.refreshFromDiscogs(entryId));
+ipcMain.handle('library:fetch-artwork', async (_event, entryId: string) => libraryManager.fetchArtworkOnline(entryId));
 ipcMain.handle('session:reset', async () => sessionManager.reset());
 ipcMain.handle('disc:detect', async () => ripper.detectDisc());
+ipcMain.handle('tools:detect', async () => {
+  const { detectAllTools, installHintFor } = await import('../core/ripper/tools');
+  const tools = await detectAllTools();
+  return tools.map((t) => ({
+    command: t.command,
+    displayName: t.displayName,
+    purpose: t.purpose,
+    available: t.available,
+    version: t.version,
+    priority: t.priority,
+    notes: t.notes,
+    installHint: installHintFor(t)
+  }));
+});
 ipcMain.handle('metadata:lookup', async (_event, disc, options: RipOptions) =>
   lookupReleaseMatches(disc, options?.discogsToken)
 );
 ipcMain.handle('discogs:search', async (_event, query: string, token: string) =>
   searchDiscogsText(query, token || undefined)
+);
+ipcMain.handle('discogs:fetch-release', async (_event, releaseId: number, token: string) =>
+  fetchDiscogsReleaseMetadata(releaseId, token || undefined)
 );
 ipcMain.handle('rip:start', async (_event, candidate: MatchCandidate, options: RipOptions) => performRip(candidate, options));
 ipcMain.handle('export:write', async (_event, format: ExportFormat) => {

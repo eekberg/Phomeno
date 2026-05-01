@@ -5,7 +5,7 @@
   "description": "Desktop CD ingestion workflow with JSON-first session exports.",
   "main": "dist/electron/main.js",
   "scripts": {
-    "dev": "concurrently \"npm:dev:renderer\" \"npm:dev:node\" \"npm:dev:electron\"",
+    "dev": "concurrently --kill-others --success first \"npm:dev:renderer\" \"npm:dev:node\" \"npm:dev:electron\"",
     "dev:renderer": "vite",
     "dev:node": "tsc -p tsconfig.node.json --watch",
     "dev:electron": "wait-on tcp:5173 dist/electron/main.js dist/electron/preload.js && cross-env DUBRIPPER_DEV_SERVER_URL=http://localhost:5173 electron .",

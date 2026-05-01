@@ -20,6 +20,11 @@ export async function searchDiscogsMatches(disc: DiscInfo, token?: string): Prom
     return demoMatches;
   }
 
+  // Don't search if disc detection failed
+  if (!disc.discId || disc.discId === 'no-disc' || disc.discId === 'unknown' || disc.tracks.length === 0) {
+    return [];
+  }
+
   try {
     const response = await axios.get(`${DISCOGS_API}/database/search`, {
       params: {
@@ -34,23 +39,32 @@ export async function searchDiscogsMatches(disc: DiscInfo, token?: string): Prom
 
     const results = Array.isArray(response.data?.results) ? (response.data.results as Record<string, unknown>[]) : [];
     return results
-      .map((result, index) => ({
-        score: Math.max(70, 95 - index * 6),
-        discogsReleaseId: Number(result.id ?? 0),
-        title: String(result.title ?? 'Unknown Release'),
-        artist: String(result.artist ?? String(result.title ?? 'Unknown Artist')).split(' - ')[0],
-        year: typeof result.year === 'number' ? result.year : undefined,
-        label: Array.isArray(result.label) ? String(result.label[0] ?? '') : undefined,
-        genre: Array.isArray(result.genre) ? (result.genre as unknown[]).map((v) => String(v)) : undefined,
-        tracks: disc.tracks.map((track) => ({
-          trackNumber: track.number,
-          title: track.title ?? `Track ${track.number}`,
-          duration: track.durationSeconds
-        }))
-      }))
+      .map((result, index) => {
+        const id = Number(result.id ?? 0);
+        return {
+          matchId: `discogs:${id}`,
+          source: 'discogs' as const,
+          score: Math.max(70, 95 - index * 6),
+          discogsReleaseId: id,
+          coverArtUrl: typeof result.thumb === 'string' && result.thumb ? String(result.thumb) : (typeof result.cover_image === 'string' ? String(result.cover_image) : undefined),
+          title: String(result.title ?? 'Unknown Release'),
+          artist: String(result.artist ?? String(result.title ?? 'Unknown Artist')).split(' - ')[0],
+          year: typeof result.year === 'number' ? result.year : undefined,
+          label: Array.isArray(result.label) ? String(result.label[0] ?? '') : undefined,
+          country: typeof result.country === 'string' ? String(result.country) : undefined,
+          format: Array.isArray(result.format) ? (result.format as unknown[]).map((v) => String(v)).join(', ') : undefined,
+          genre: Array.isArray(result.genre) ? (result.genre as unknown[]).map((v) => String(v)) : undefined,
+          styles: Array.isArray(result.style) ? (result.style as unknown[]).map((v) => String(v)) : undefined,
+          tracks: disc.tracks.map((track) => ({
+            trackNumber: track.number,
+            title: track.title ?? `Track ${track.number}`,
+            duration: track.durationSeconds
+          }))
+        };
+      })
       .filter((match) => match.discogsReleaseId > 0);
   } catch {
-    return demoMatches;
+    return [];
   }
 }
 
@@ -74,16 +88,25 @@ export async function searchDiscogsText(query: string, token?: string): Promise<
 
     const results = Array.isArray(response.data?.results) ? (response.data.results as Record<string, unknown>[]) : [];
     return results
-      .map((result, index) => ({
-        score: Math.max(70, 95 - index * 6),
-        discogsReleaseId: Number(result.id ?? 0),
-        title: String(result.title ?? 'Unknown Release').split(' - ').slice(1).join(' - ') || String(result.title ?? 'Unknown Release'),
-        artist: String(result.title ?? 'Unknown Artist').split(' - ')[0],
-        year: typeof result.year === 'number' ? result.year : (result.year ? Number(result.year) : undefined),
-        label: Array.isArray(result.label) ? String(result.label[0] ?? '') : undefined,
-        genre: Array.isArray(result.genre) ? (result.genre as unknown[]).map((v) => String(v)) : undefined,
-        tracks: []
-      }))
+      .map((result, index) => {
+        const id = Number(result.id ?? 0);
+        return {
+          matchId: `discogs:${id}`,
+          source: 'discogs' as const,
+          score: Math.max(70, 95 - index * 6),
+          discogsReleaseId: id,
+          coverArtUrl: typeof result.thumb === 'string' && result.thumb ? String(result.thumb) : (typeof result.cover_image === 'string' ? String(result.cover_image) : undefined),
+          title: String(result.title ?? 'Unknown Release').split(' - ').slice(1).join(' - ') || String(result.title ?? 'Unknown Release'),
+          artist: String(result.title ?? 'Unknown Artist').split(' - ')[0],
+          year: typeof result.year === 'number' ? result.year : (result.year ? Number(result.year) : undefined),
+          label: Array.isArray(result.label) ? String(result.label[0] ?? '') : undefined,
+          country: typeof result.country === 'string' ? String(result.country) : undefined,
+          format: Array.isArray(result.format) ? (result.format as unknown[]).map((v) => String(v)).join(', ') : undefined,
+          genre: Array.isArray(result.genre) ? (result.genre as unknown[]).map((v) => String(v)) : undefined,
+          styles: Array.isArray(result.style) ? (result.style as unknown[]).map((v) => String(v)) : undefined,
+          tracks: []
+        };
+      })
       .filter((match) => match.discogsReleaseId > 0);
   } catch {
     return [];
@@ -125,7 +148,17 @@ export async function fetchDiscogsReleaseMetadata(releaseId: number, token?: str
           title: String(e.title ?? `Track ${idx + 1}`),
           duration: 0,
           file: ''
-        }))
+        })),
+      catalog_number: labels.length > 0 && labels[0].catno ? String(labels[0].catno) : undefined,
+      country: typeof data.country === 'string' ? String(data.country) : undefined,
+      format: Array.isArray(data.formats)
+        ? (data.formats as Array<Record<string, unknown>>)
+            .map((f) => String(f.name ?? ''))
+            .filter(Boolean)
+            .join(', ')
+        : undefined,
+      styles: Array.isArray(data.styles) ? (data.styles as unknown[]).map((v) => String(v)) : undefined,
+      notes: typeof data.notes === 'string' ? String(data.notes) : undefined
     };
   } catch {
     return fallbackReleaseById(releaseId);

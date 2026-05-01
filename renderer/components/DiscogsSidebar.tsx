@@ -37,6 +37,14 @@ function ReleaseCard({
 
   return (
     <div className="discogs-release">
+      {candidate.coverArtUrl ? (
+        <img
+          className="discogs-release__cover"
+          src={candidate.coverArtUrl}
+          alt=""
+          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+        />
+      ) : null}
       <div className="discogs-release__header">
         <div className="discogs-release__artist">{candidate.artist}</div>
         <div className="discogs-release__album">{candidate.title}</div>
@@ -44,6 +52,9 @@ function ReleaseCard({
           {[
             candidate.year,
             candidate.label,
+            candidate.catalogNumber,
+            candidate.country,
+            candidate.format,
             candidate.tracks.length > 0 ? `${candidate.tracks.length} tracks` : null
           ]
             .filter(Boolean)
@@ -55,6 +66,16 @@ function ReleaseCard({
               <span className="tag-chip" key={g}>{g}</span>
             ))}
           </div>
+        ) : null}
+        {candidate.styles && candidate.styles.length > 0 ? (
+          <div className="tag-row">
+            {candidate.styles.map((s) => (
+              <span className="tag-chip tag-chip--style" key={s}>{s}</span>
+            ))}
+          </div>
+        ) : null}
+        {candidate.notes ? (
+          <p className="discogs-release__notes">{candidate.notes}</p>
         ) : null}
       </div>
 
@@ -147,6 +168,30 @@ export function DiscogsSidebar({
     }
   };
 
+  const selectManualCandidate = async (candidate: MatchCandidate) => {
+    setManualCandidate(candidate);
+    setResults([]);
+
+    // Fetch full tracklist if not already present
+    if (bridgeAvailable && options.discogsToken && candidate.discogsReleaseId > 0 && candidate.tracks.length === 0) {
+      try {
+        const release = await window.dubRipper.fetchDiscogsRelease(candidate.discogsReleaseId, options.discogsToken);
+        if (release) {
+          setManualCandidate({
+            ...candidate,
+            tracks: release.tracks.map((t) => ({
+              trackNumber: t.track_number,
+              title: t.title,
+              duration: t.duration
+            }))
+          });
+        }
+      } catch (fetchError) {
+        console.error('Failed to fetch Discogs tracklist:', fetchError);
+      }
+    }
+  };
+
   const clearSelection = () => {
     setManualCandidate(null);
     setResults([]);
@@ -207,7 +252,7 @@ export function DiscogsSidebar({
                   key={r.discogsReleaseId}
                   type="button"
                   className="discogs-result-card"
-                  onClick={() => { setManualCandidate(r); setResults([]); }}
+                  onClick={() => void selectManualCandidate(r)}
                 >
                   <strong>{r.artist}</strong>
                   <span>{r.title}</span>

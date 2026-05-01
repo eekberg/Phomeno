@@ -63,7 +63,7 @@ export function useAppModel() {
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [disc, setDisc] = useState<DiscInfo | null>(null);
   const [matches, setMatches] = useState<MatchCandidate[]>([]);
-  const [selectedReleaseId, setSelectedReleaseId] = useState<number | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [options, setOptions] = useState<RipOptions>(defaultOptions);
   const [progress, setProgress] = useState<RipProgressEvent | null>(null);
   const [lastExport, setLastExport] = useState<ExportResult | null>(null);
@@ -75,6 +75,7 @@ export function useAppModel() {
   });
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const librarySaveTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -108,22 +109,25 @@ export function useAppModel() {
   useEffect(() => {
     try {
       const savedOptions = window.localStorage.getItem(ripOptionsStorageKey);
-      if (!savedOptions) {
-        return;
+      if (savedOptions) {
+        setOptions({
+          ...defaultOptions,
+          ...JSON.parse(savedOptions)
+        });
       }
-
-      setOptions({
-        ...defaultOptions,
-        ...JSON.parse(savedOptions)
-      });
     } catch {
       window.localStorage.removeItem(ripOptionsStorageKey);
+    } finally {
+      setOptionsLoaded(true);
     }
   }, []);
 
   useEffect(() => {
+    if (!optionsLoaded) {
+      return;
+    }
     window.localStorage.setItem(ripOptionsStorageKey, JSON.stringify(options));
-  }, [options]);
+  }, [options, optionsLoaded]);
 
   useEffect(() => {
     if (bridgeAvailable) {
@@ -212,8 +216,8 @@ export function useAppModel() {
   }, [bridge, bridgeAvailable, session]);
 
   const selectedCandidate = useMemo(
-    () => matches.find((match) => match.discogsReleaseId === selectedReleaseId) ?? null,
-    [matches, selectedReleaseId]
+    () => matches.find((match) => match.matchId === selectedMatchId) ?? null,
+    [matches, selectedMatchId]
   );
 
   const detectDisc = async () => {
@@ -228,13 +232,57 @@ export function useAppModel() {
 
       startTransition(() => {
         setMatches(detectedMatches);
-        setSelectedReleaseId(detectedMatches[0]?.discogsReleaseId ?? null);
         setStage('match');
       });
+
+      // Auto-select the first match and fetch its tracklist
+      if (detectedMatches[0]) {
+        await selectMatch(detectedMatches[0].matchId, detectedMatches);
+      }
     } catch (detectError) {
       setError(detectError instanceof Error ? detectError.message : 'Disc detection failed.');
     } finally {
       setIsBusy(false);
+    }
+  };
+
+  const selectMatch = async (matchId: string, matchList?: MatchCandidate[]) => {
+    setSelectedMatchId(matchId);
+
+    const source = matchList ?? matches;
+    const match = source.find((m) => m.matchId === matchId);
+    if (!match) {
+      return;
+    }
+
+    // If this match has a Discogs release ID and no tracks yet, fetch full Discogs metadata
+    if (
+      bridgeAvailable &&
+      options.discogsToken &&
+      match.discogsReleaseId > 0 &&
+      match.tracks.length === 0
+    ) {
+      try {
+        const release = await bridge.fetchDiscogsRelease(match.discogsReleaseId, options.discogsToken);
+        if (release) {
+          setMatches((currentMatches) =>
+            currentMatches.map((m) =>
+              m.matchId === matchId
+                ? {
+                    ...m,
+                    tracks: release.tracks.map((t) => ({
+                      trackNumber: t.track_number,
+                      title: t.title,
+                      duration: t.duration
+                    }))
+                  }
+                : m
+            )
+          );
+        }
+      } catch (fetchError) {
+        console.error('Failed to fetch Discogs tracklist:', fetchError);
+      }
     }
   };
 
@@ -338,7 +386,7 @@ export function useAppModel() {
         });
         setDisc(null);
         setMatches([]);
-        setSelectedReleaseId(null);
+        setSelectedMatchId(null);
         setProgress(null);
         setLastExport(null);
         setStage('insert');
@@ -352,7 +400,7 @@ export function useAppModel() {
       setSummary(resetSummary);
       setDisc(null);
       setMatches([]);
-      setSelectedReleaseId(null);
+      setSelectedMatchId(null);
       setProgress(null);
       setLastExport(null);
       setStage('insert');
@@ -456,6 +504,35 @@ export function useAppModel() {
     setLibraryEntries(nextEntries);
   };
 
+  const clearLibrarySaveState = () => {
+    setLibrarySaveState({ entryId: null, status: 'idle', message: null });
+  };
+
+  const fetchLibraryArtworkOnline = async (entryId: string) => {
+    if (!bridgeAvailable) {
+      return;
+    }
+
+    setLibrarySaveState({ entryId, status: 'saving', message: 'Searching for cover art online…' });
+    try {
+      const result = await bridge.fetchLibraryArtworkOnline(entryId);
+      setLibraryEntries(result.entries);
+      setLibrarySaveState({
+        entryId,
+        status: result.updated ? 'saved' : 'error',
+        message: result.updated
+          ? 'Cover art downloaded and embedded.'
+          : 'No cover art found online for this release.'
+      });
+    } catch (err) {
+      setLibrarySaveState({
+        entryId,
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Failed to fetch cover art.'
+      });
+    }
+  };
+
   return {
     stage,
     bridgeAvailable,
@@ -463,7 +540,7 @@ export function useAppModel() {
     summary,
     disc,
     matches,
-    selectedReleaseId,
+    selectedMatchId,
     selectedCandidate,
     options,
     progress,
@@ -472,7 +549,7 @@ export function useAppModel() {
     librarySaveState,
     isBusy,
     error,
-    setSelectedReleaseId,
+    selectMatch,
     setOptions,
     detectDisc,
     startRip,
@@ -481,6 +558,8 @@ export function useAppModel() {
     updateLibraryEntry,
     importLibraryFolder,
     pickLibraryArtwork,
-    refreshLibraryEntryFromDiscogs
+    refreshLibraryEntryFromDiscogs,
+    fetchLibraryArtworkOnline,
+    clearLibrarySaveState
   };
 }

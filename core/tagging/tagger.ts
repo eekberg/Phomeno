@@ -3,6 +3,7 @@ import path from 'node:path';
 import NodeID3 from 'node-id3';
 import type { MatchCandidate, RipOptions } from '../utils/contracts';
 import type { Release, Track } from '../session/schema';
+import { fetchCoverArt, saveCoverArt, embedCoverInMp3, embedCoverInFlac } from './coverArt';
 
 function sanitizeSegment(value: string): string {
   return value
@@ -30,6 +31,21 @@ export async function createTaggedRelease(
 
   await fs.ensureDir(releaseFolder);
 
+  // Fetch cover art once for the whole release. Best-effort: a failure here must
+  // not block the rip — most discs will still be fine without embedded art.
+  let coverArtPath: string | undefined;
+  let coverArt: Awaited<ReturnType<typeof fetchCoverArt>> = null;
+  if (tempDir) {
+    try {
+      coverArt = await fetchCoverArt(candidate);
+      if (coverArt) {
+        coverArtPath = await saveCoverArt(releaseFolder, coverArt);
+      }
+    } catch {
+      coverArt = null;
+    }
+  }
+
   const tracks: Track[] = [];
   const ext = options.format === 'flac' ? 'flac' : 'mp3';
 
@@ -55,8 +71,13 @@ export async function createTaggedRelease(
             },
             filePath
           );
+          if (coverArt) {
+            try { embedCoverInMp3(filePath, coverArt); } catch { /* non-fatal */ }
+          }
+        } else if (options.format === 'flac' && coverArtPath) {
+          try { await embedCoverInFlac(filePath, coverArtPath); } catch { /* non-fatal */ }
         }
-        // FLAC metadata is passed directly to ffmpeg during encoding via -metadata flags;
+        // FLAC tag text metadata is passed directly to ffmpeg during encoding via -metadata flags;
         // nothing extra is needed here for the FLAC case.
       } else {
         // Track rip file missing — write a placeholder so the session record is complete
@@ -86,13 +107,24 @@ export async function createTaggedRelease(
   }
 
   return {
-    discogs_release_id: candidate.discogsReleaseId,
+    // Only persist a Discogs ID when one actually exists. FreeDB / MusicBrainz
+    // matches will leave this undefined.
+    discogs_release_id: candidate.discogsReleaseId && candidate.discogsReleaseId > 0
+      ? candidate.discogsReleaseId
+      : undefined,
     artist: candidate.artist,
     album: candidate.title,
     year: candidate.year,
     label: candidate.label,
     genre: candidate.genre,
     path: releaseFolder,
-    tracks
+    tracks,
+    // Advanced metadata captured opportunistically from the source candidate.
+    musicbrainz_release_id: candidate.musicBrainzReleaseId,
+    catalog_number: candidate.catalogNumber,
+    country: candidate.country,
+    format: candidate.format,
+    styles: candidate.styles,
+    notes: candidate.notes
   };
 }

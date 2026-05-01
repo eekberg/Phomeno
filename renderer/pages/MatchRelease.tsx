@@ -16,17 +16,17 @@ function scoreModifier(score: number): string {
 
 interface MatchReleaseProps {
   matches: MatchCandidate[];
-  selectedReleaseId: number | null;
+  selectedMatchId: string | null;
   options: RipOptions;
   isBusy: boolean;
-  onSelect: (releaseId: number) => void;
+  onSelect: (matchId: string) => void;
   onOptionsChange: (options: RipOptions) => void;
   onStartRip: () => void;
 }
 
 export function MatchRelease({
   matches,
-  selectedReleaseId,
+  selectedMatchId,
   options,
   isBusy,
   onSelect,
@@ -35,7 +35,7 @@ export function MatchRelease({
 }: MatchReleaseProps) {
   const deferredMatches = useDeferredValue(matches);
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selectedIndex = deferredMatches.findIndex((match) => match.discogsReleaseId === selectedReleaseId);
+  const selectedIndex = deferredMatches.findIndex((match) => match.matchId === selectedMatchId);
 
   useEffect(() => {
     if (selectedIndex < 0) {
@@ -52,7 +52,7 @@ export function MatchRelease({
       return;
     }
 
-    onSelect(nextMatch.discogsReleaseId);
+    onSelect(nextMatch.matchId);
   };
 
   const handleMatchKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
@@ -95,10 +95,14 @@ export function MatchRelease({
 
         <div className="match-list">
           {deferredMatches.map((match, index) => {
-            const active = match.discogsReleaseId === selectedReleaseId;
+            const active = match.matchId === selectedMatchId;
+            const sourceLabel =
+              match.source === 'musicbrainz' ? 'MusicBrainz'
+              : match.source === 'freedb' ? 'FreeDB'
+              : 'Discogs';
             return (
               <button
-                key={match.discogsReleaseId}
+                key={match.matchId}
                 type="button"
                 className={`match-card${active ? ' match-card--active' : ''}`}
                 ref={(element) => {
@@ -106,17 +110,41 @@ export function MatchRelease({
                 }}
                 tabIndex={active || (selectedIndex < 0 && index === 0) ? 0 : -1}
                 aria-pressed={active}
-                onClick={() => onSelect(match.discogsReleaseId)}
+                onClick={() => onSelect(match.matchId)}
                 onKeyDown={(event) => handleMatchKeyDown(event, index)}
               >
                 <div className="match-card__top">
                   <div className={`match-card__score${scoreModifier(match.score)}`}>{match.score}</div>
+                  {match.coverArtUrl ? (
+                    <img
+                      className="match-card__cover"
+                      src={match.coverArtUrl}
+                      alt=""
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  ) : null}
                   <div className="match-card__body">
-                    <strong>{match.title}</strong>
+                    <div className="match-card__title-row">
+                      <strong>{match.title}</strong>
+                      <span className={`match-card__source match-card__source--${match.source}`}>{sourceLabel}</span>
+                    </div>
                     <span>{match.artist}</span>
                     <small>
-                      {match.year ?? 'Unknown year'} · {match.label ?? 'Independent'} · {match.tracks.length} tracks
+                      {[
+                        match.year ?? 'Unknown year',
+                        match.label ?? 'Independent',
+                        match.country,
+                        match.format,
+                        `${match.tracks.length} tracks`
+                      ].filter(Boolean).join(' · ')}
                     </small>
+                    {match.styles && match.styles.length > 0 ? (
+                      <div className="tag-row tag-row--small">
+                        {match.styles.slice(0, 4).map((s) => (
+                          <span className="tag-chip tag-chip--small" key={s}>{s}</span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 {active && match.tracks.length > 0 ? (
@@ -163,7 +191,7 @@ export function MatchRelease({
           <p>
             When this looks correct, start the rip for this disc. The files will use your saved default settings.
           </p>
-          <button className="button button--primary" onClick={onStartRip} disabled={isBusy || !selectedReleaseId}>
+          <button className="button button--primary" onClick={onStartRip} disabled={isBusy || !selectedMatchId}>
             {isBusy ? 'Ripping disc…' : 'Rip This Disc'}
           </button>
         </div>

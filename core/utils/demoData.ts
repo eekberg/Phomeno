@@ -22,6 +22,8 @@ export const demoDisc: DiscInfo = {
 
 export const demoMatches: MatchCandidate[] = [
   {
+    matchId: 'discogs:2001001',
+    source: 'discogs',
     score: 96,
     discogsReleaseId: 2001001,
     title: 'Night Shift Receiver',
@@ -36,6 +38,8 @@ export const demoMatches: MatchCandidate[] = [
     }))
   },
   {
+    matchId: 'discogs:2001002',
+    source: 'discogs',
     score: 89,
     discogsReleaseId: 2001002,
     title: 'Receiver Studies',
@@ -50,6 +54,8 @@ export const demoMatches: MatchCandidate[] = [
     }))
   },
   {
+    matchId: 'discogs:2001003',
+    source: 'discogs',
     score: 82,
     discogsReleaseId: 2001003,
     title: 'Closed Loop Hearts',

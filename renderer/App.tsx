@@ -118,6 +118,8 @@ export default function App() {
           onImportFolder={model.importLibraryFolder}
           onPickArtwork={model.pickLibraryArtwork}
           onRefreshFromDiscogs={model.refreshLibraryEntryFromDiscogs}
+          onFetchArtworkOnline={model.fetchLibraryArtworkOnline}
+          onClearSaveState={model.clearLibrarySaveState}
           player={player}
         />
       ) : null}
@@ -129,12 +131,12 @@ export default function App() {
           isBusy={model.isBusy}
           progress={model.progress}
           matches={model.matches}
-          selectedReleaseId={model.selectedReleaseId}
+          selectedMatchId={model.selectedMatchId}
           selectedCandidate={model.selectedCandidate}
           options={model.options}
           bridgeAvailable={model.bridgeAvailable}
           onDetect={model.detectDisc}
-          onSelect={model.setSelectedReleaseId}
+          onSelect={model.selectMatch}
           onOptionsChange={model.setOptions}
           onStartRip={model.startRip}
           onNavigateToSettings={() => setActiveView('settings')}

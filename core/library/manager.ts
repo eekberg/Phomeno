@@ -6,6 +6,8 @@ import path from 'node:path';
 import type { Release } from '../session/schema';
 import { fetchDiscogsReleaseMetadata } from '../metadata/discogs';
 import { LibraryIndexSchema, type LibraryEntry } from './schema';
+import { fetchCoverArt, extensionForMime } from '../tagging/coverArt';
+import type { MatchCandidate } from '../utils/contracts';
 
 const sidecarFileName = '.dubripper-release.json';
 const supportedAudioExtensions = new Set(['.mp3']);
@@ -305,6 +307,12 @@ function mergeReleaseIntoEntry(entry: LibraryEntry, release: Release): LibraryEn
     label: release.label,
     genre: release.genre,
     artworkSeed: `${release.artist}-${release.album}`,
+    musicbrainz_release_id: release.musicbrainz_release_id ?? entry.musicbrainz_release_id,
+    catalog_number: release.catalog_number ?? entry.catalog_number,
+    country: release.country ?? entry.country,
+    format: release.format ?? entry.format,
+    styles: release.styles ?? entry.styles,
+    notes: release.notes ?? entry.notes,
     tracks: entry.tracks.map((track, index) => ({
       ...track,
       title: release.tracks[index]?.title ?? track.title
@@ -325,7 +333,20 @@ export class LibraryManager {
   async initialize(): Promise<LibraryEntry[]> {
     if (await fs.pathExists(this.indexFilePath)) {
       const existing = await fs.readJson(this.indexFilePath);
-      this.entries = LibraryIndexSchema.parse(existing).entries;
+      if (existing && Array.isArray(existing.entries)) {
+        for (const entry of existing.entries) {
+          if (entry && entry.discogs_release_id === 0) {
+            delete entry.discogs_release_id;
+          }
+        }
+      }
+      try {
+        this.entries = LibraryIndexSchema.parse(existing).entries;
+      } catch (err) {
+        console.warn('[library] could not parse library index, starting empty:', err);
+        this.entries = [];
+        await this.saveIndex();
+      }
       return this.entries;
     }
 
@@ -423,6 +444,57 @@ export class LibraryManager {
     await this.saveIndex();
     await this.saveSidecar(this.entries[index]);
     return this.entries;
+  }
+
+  /**
+   * Look up cover art online (Cover Art Archive / Discogs / MusicBrainz fallback)
+   * for a library entry, save it next to the audio files, and embed into MP3s.
+   * Returns the updated entry list. If nothing is found the entry is unchanged.
+   */
+  async fetchArtworkOnline(entryId: string): Promise<{ entries: LibraryEntry[]; updated: boolean; sourceUrl?: string }> {
+    const index = this.entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) return { entries: this.entries, updated: false };
+
+    const currentEntry = this.entries[index];
+
+    // Build a candidate-shaped object so we can reuse the rip-time fetch pipeline.
+    const candidate: MatchCandidate = {
+      matchId: `library:${currentEntry.id}`,
+      source: 'discogs',
+      score: 100,
+      discogsReleaseId: currentEntry.discogs_release_id ?? 0,
+      musicBrainzReleaseId: currentEntry.musicbrainz_release_id,
+      title: currentEntry.album,
+      artist: currentEntry.artist,
+      year: currentEntry.year,
+      label: currentEntry.label,
+      genre: currentEntry.genre,
+      tracks: currentEntry.tracks.map((t) => ({
+        trackNumber: t.track_number,
+        title: t.title,
+        duration: t.duration
+      }))
+    };
+
+    const art = await fetchCoverArt(candidate);
+    if (!art) return { entries: this.entries, updated: false };
+
+    const ext = extensionForMime(art.mimeType);
+    const targetFilePath = path.join(currentEntry.path, `cover.${ext}`);
+    await fs.ensureDir(currentEntry.path);
+    await fs.writeFile(targetFilePath, art.bytes);
+
+    this.entries[index] = { ...currentEntry, artworkPath: targetFilePath };
+
+    try {
+      await writeEntryTags(this.entries[index]);
+    } catch {
+      // tag write is best-effort; on-disk cover.<ext> file is still useful
+    }
+
+    await this.saveIndex();
+    await this.saveSidecar(this.entries[index]);
+    return { entries: this.entries, updated: true, sourceUrl: art.sourceUrl };
   }
 
   async refreshFromDiscogs(entryId: string): Promise<LibraryEntry[]> {
