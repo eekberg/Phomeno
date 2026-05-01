@@ -4,3 +4,6 @@ dist/
 session.json
 sessions/
 .env
+
+# Stray absolute-path spillage (e.g. Windows drive letters captured as folders)
+/[A-Z]:/
