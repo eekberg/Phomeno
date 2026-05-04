@@ -45,4 +45,4 @@ const api = {
   }
 };
 
-contextBridge.exposeInMainWorld('dubRipper', api);
+contextBridge.exposeInMainWorld('phomeno', api);

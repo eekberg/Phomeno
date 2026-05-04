@@ -20,7 +20,7 @@ export function artworkStyle(seed: string) {
 }
 
 export function fileSource(filePath: string): string {
-  return `dubripper-media://local/${encodeURIComponent(filePath)}`;
+  return `phomeno-media://local/${encodeURIComponent(filePath)}`;
 }
 
 export function artworkSource(entry: { artworkPath?: string }): string | null {

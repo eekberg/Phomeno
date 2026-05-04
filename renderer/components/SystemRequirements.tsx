@@ -26,7 +26,7 @@ export function SystemRequirements() {
     setError(null);
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const api = (window as any).dubRipper;
+      const api = (window as any).phomeno;
       if (!api?.detectTools) {
         setError('Tool detection bridge unavailable.');
         return;
@@ -56,7 +56,7 @@ export function SystemRequirements() {
           <h2>External tools</h2>
         </div>
         <p>
-          DubRipper uses a few small command-line helpers for talking to your CD drive. You only need <strong>one</strong> tool
+          Phomeno uses a few small command-line helpers for talking to your CD drive. You only need <strong>one</strong> tool
           per category; the highest-priority installed option is selected automatically.
         </p>
       </div>

@@ -157,7 +157,7 @@ export function DiscogsSidebar({
     setManualCandidate(null);
     try {
       const found = bridgeAvailable
-        ? await window.dubRipper.searchDiscogs(query, options)
+        ? await window.phomeno.searchDiscogs(query, options)
         : [];
       setResults(found);
       if (found.length === 0) setSearchError('No results found. Try a different query.');
@@ -175,7 +175,7 @@ export function DiscogsSidebar({
     // Fetch full tracklist if not already present
     if (bridgeAvailable && options.discogsToken && candidate.discogsReleaseId > 0 && candidate.tracks.length === 0) {
       try {
-        const release = await window.dubRipper.fetchDiscogsRelease(candidate.discogsReleaseId, options.discogsToken);
+        const release = await window.phomeno.fetchDiscogsRelease(candidate.discogsReleaseId, options.discogsToken);
         if (release) {
           setManualCandidate({
             ...candidate,

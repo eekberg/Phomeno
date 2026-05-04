@@ -81,14 +81,14 @@ export async function createTaggedRelease(
         // nothing extra is needed here for the FLAC case.
       } else {
         // Track rip file missing — write a placeholder so the session record is complete
-        await fs.outputFile(filePath, `[DubRipper] rip output not found for track ${track.trackNumber}`, 'utf8');
+        await fs.outputFile(filePath, `[Phomeno] rip output not found for track ${track.trackNumber}`, 'utf8');
       }
     } else {
       // Demo / no-disc mode — write a placeholder
       await fs.outputFile(
         filePath,
         [
-          'DubRipper placeholder audio asset',
+          'Phomeno placeholder audio asset',
           `Artist: ${candidate.artist}`,
           `Album: ${candidate.title}`,
           `Track: ${track.trackNumber}`,

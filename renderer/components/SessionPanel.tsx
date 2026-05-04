@@ -6,8 +6,7 @@ import {
   faMinus,
   faUpRightAndDownLeftFromCenter,
   faDownLeftAndUpRightToCenter,
-  faXmark,
-  faCompactDisc
+  faXmark
 } from '@fortawesome/free-solid-svg-icons';
 
 export type AppView = 'ingest' | 'library' | 'overview' | 'export' | 'settings';
@@ -25,7 +24,7 @@ const tabDescriptions: Partial<Record<AppView, string>> = {
 };
 
 export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
-  const canControlWindow = typeof window !== 'undefined' && typeof window.dubRipper?.minimizeWindow === 'function';
+  const canControlWindow = typeof window !== 'undefined' && typeof window.phomeno?.minimizeWindow === 'function';
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -33,8 +32,8 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
       return;
     }
 
-    void window.dubRipper.getWindowState().then((state) => setIsMaximized(state.isMaximized));
-    return window.dubRipper.onWindowState((state) => setIsMaximized(state.isMaximized));
+    void window.phomeno.getWindowState().then((state) => setIsMaximized(state.isMaximized));
+    return window.phomeno.onWindowState((state) => setIsMaximized(state.isMaximized));
   }, [canControlWindow]);
 
   return (
@@ -46,15 +45,15 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
             return;
           }
 
-          void window.dubRipper.toggleMaximizeWindow().then((state) => setIsMaximized(state.isMaximized));
+          void window.phomeno.toggleMaximizeWindow().then((state) => setIsMaximized(state.isMaximized));
         }}
       >
         <div className="titlebar__brand">
           <div className="titlebar__icon" aria-hidden="true">
-            <FontAwesomeIcon icon={faCompactDisc} />
+            <img src="/icon-32.png" alt="" width={20} height={20} />
           </div>
           <div className="tabbar__brand">
-            <h1>DubRipper</h1>
+            <h1>Phomeno</h1>
           </div>
         </div>
 
@@ -64,7 +63,7 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
             type="button"
             aria-label="Toggle developer tools"
             disabled={!canControlWindow}
-            onClick={() => void window.dubRipper.toggleDevTools()}
+            onClick={() => void window.phomeno.toggleDevTools()}
           >
             <FontAwesomeIcon icon={faBug} />
           </button>
@@ -73,7 +72,7 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
             type="button"
             aria-label="Minimize window"
             disabled={!canControlWindow}
-            onClick={() => void window.dubRipper.minimizeWindow()}
+            onClick={() => void window.phomeno.minimizeWindow()}
           >
             <FontAwesomeIcon icon={faMinus} />
           </button>
@@ -82,7 +81,7 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
             type="button"
             aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
             disabled={!canControlWindow}
-            onClick={() => void window.dubRipper.toggleMaximizeWindow().then((state) => setIsMaximized(state.isMaximized))}
+            onClick={() => void window.phomeno.toggleMaximizeWindow().then((state) => setIsMaximized(state.isMaximized))}
           >
             <FontAwesomeIcon icon={isMaximized ? faDownLeftAndUpRightToCenter : faUpRightAndDownLeftFromCenter} />
           </button>
@@ -91,7 +90,7 @@ export function SessionPanel({ activeView, onSelectView }: SessionPanelProps) {
             type="button"
             aria-label="Close window"
             disabled={!canControlWindow}
-            onClick={() => void window.dubRipper.closeWindow()}
+            onClick={() => void window.phomeno.closeWindow()}
           >
             <FontAwesomeIcon icon={faXmark} />
           </button>

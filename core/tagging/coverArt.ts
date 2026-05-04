@@ -6,7 +6,7 @@ import ffmpegPath from 'ffmpeg-static';
 import NodeID3 from 'node-id3';
 import type { MatchCandidate } from '../utils/contracts';
 
-const USER_AGENT = 'DubRipper/0.1 (+https://github.com/local/dubripper)';
+const USER_AGENT = 'Phomeno/0.1 (+https://github.com/eekberg/phomeno)';
 
 interface CoverArtFetch {
   bytes: Buffer;

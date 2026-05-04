@@ -79,7 +79,7 @@ export const demoLibraryReleases: Release[] = [
     year: 2004,
     label: 'North Signal',
     genre: ['Electronic', 'Ambient'],
-    path: 'C:/Users/Public/Music/DubRipper Library/The Archive Bureau/2004 - Night Shift Receiver',
+    path: 'C:/Users/Public/Music/Phomeno Library/The Archive Bureau/2004 - Night Shift Receiver',
     tracks: [
       { track_number: 1, title: 'Neon Intro', duration: 95, file: '01 - Neon Intro.mp3' },
       { track_number: 2, title: 'Signal Fade', duration: 241, file: '02 - Signal Fade.mp3' },
@@ -93,7 +93,7 @@ export const demoLibraryReleases: Release[] = [
     year: 2003,
     label: 'Grey Atlas',
     genre: ['Indie', 'Electronic'],
-    path: 'C:/Users/Public/Music/DubRipper Library/North Station/2003 - Closed Loop Hearts',
+    path: 'C:/Users/Public/Music/Phomeno Library/North Station/2003 - Closed Loop Hearts',
     tracks: [
       { track_number: 1, title: 'Late Platform', duration: 188, file: '01 - Late Platform.mp3' },
       { track_number: 2, title: 'Hollow Signal', duration: 214, file: '02 - Hollow Signal.mp3' },

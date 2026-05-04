@@ -4,7 +4,7 @@ import type { DiscInfo, MatchCandidate } from '../utils/contracts';
 import { demoLibraryReleases, demoMatches } from '../utils/demoData';
 
 const DISCOGS_API = 'https://api.discogs.com';
-const USER_AGENT = 'DubRipper/0.1 (https://github.com/dubripper)';
+const USER_AGENT = 'Phomeno/0.1 (https://github.com/eekberg/phomeno)';
 
 function resolveToken(token?: string): string | undefined {
   return token || process.env.DISCOGS_TOKEN || undefined;

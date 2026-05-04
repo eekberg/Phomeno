@@ -36,7 +36,7 @@ export function SettingsView({ options, onOptionsChange }: SettingsViewProps) {
               type="text"
               value={options.libraryRoot}
               onChange={(event) => onOptionsChange({ ...options, libraryRoot: event.target.value })}
-              placeholder="e.g. C:/Users/You/Music/DubRipper Library"
+              placeholder="e.g. C:/Users/You/Music/Phomeno Library"
             />
           </label>
         </div>

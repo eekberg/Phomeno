@@ -2,7 +2,7 @@ import axios from 'axios';
 import type { DiscInfo, MatchCandidate } from '../utils/contracts';
 
 const MB_BASE = 'https://musicbrainz.org/ws/2';
-const USER_AGENT = 'DubRipper/0.1 (https://github.com/dubripper)';
+const USER_AGENT = 'Phomeno/0.1 (https://github.com/eekberg/phomeno)';
 
 interface MbRelease {
   id: string;

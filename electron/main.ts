@@ -21,11 +21,11 @@ let mainWindow: BrowserWindow | null = null;
 const ripper = createRipper();
 const sessionManager = new SessionManager(path.join(app.getPath('userData'), 'sessions', 'active-session.json'));
 const libraryManager = new LibraryManager(path.join(app.getPath('userData'), 'library', 'library-index.json'));
-const devServerUrl = process.env.DUBRIPPER_DEV_SERVER_URL;
+const devServerUrl = process.env.PHOMENO_DEV_SERVER_URL;
 
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: 'dubripper-media',
+    scheme: 'phomeno-media',
     privileges: {
       standard: true,
       secure: true,
@@ -37,7 +37,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 function registerMediaProtocol() {
-  protocol.handle('dubripper-media', async (request) => {
+  protocol.handle('phomeno-media', async (request) => {
     const url = new URL(request.url);
     const encodedPath = `${url.host}${url.pathname}`.replace(/^local\//, '');
     const filePath = decodeURIComponent(encodedPath);
@@ -178,12 +178,21 @@ async function createMainWindow(): Promise<void> {
   await sessionManager.initialize();
   await libraryManager.initialize();
 
+  const iconBase = path.join(__dirname, '../../assets/icons/icons');
+  const icon =
+    process.platform === 'win32'
+      ? path.join(iconBase, 'win/icon.ico')
+      : process.platform === 'darwin'
+        ? path.join(iconBase, 'mac/icon.icns')
+        : path.join(iconBase, 'png/512x512.png');
+
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 920,
     minWidth: 1100,
     minHeight: 760,
-    title: 'DubRipper',
+    title: 'Phomeno',
+    icon,
     backgroundColor: '#121826',
     frame: false,
     webPreferences: {
@@ -222,7 +231,7 @@ function emitRipProgress(progress: RipProgressEvent) {
 async function performRip(candidate: MatchCandidate, options: RipOptions) {
   emitRipProgress({ phase: 'initializing', message: 'Preparing rip session', progress: 2 });
 
-  const tempDir = await mkdtemp(path.join(tmpdir(), 'dubripper-'));
+  const tempDir = await mkdtemp(path.join(tmpdir(), 'phomeno-'));
 
   try {
     await ripper.rip(tempDir, options, (event) => emitRipProgress(event));
@@ -308,7 +317,7 @@ ipcMain.handle('discogs:fetch-release', async (_event, releaseId: number, token:
 ipcMain.handle('rip:start', async (_event, candidate: MatchCandidate, options: RipOptions) => performRip(candidate, options));
 ipcMain.handle('export:write', async (_event, format: ExportFormat) => {
   const session = sessionManager.getSession();
-  const exportDir = path.join(app.getPath('documents'), 'DubRipper Exports');
+  const exportDir = path.join(app.getPath('documents'), 'Phomeno Exports');
   const baseName = `${session.ingestion_session.id}.${format}`;
   const filePath = path.join(exportDir, baseName);
 

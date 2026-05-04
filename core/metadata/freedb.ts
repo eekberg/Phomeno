@@ -3,7 +3,7 @@ import type { DiscInfo, MatchCandidate } from '../utils/contracts';
 
 // GnuDB is a free CDDB-compatible service
 const GNUDB_BASE = 'http://gnudb.gnudb.org/~cddb/cddb.cgi';
-const USER_AGENT = 'DubRipper/0.1';
+const USER_AGENT = 'Phomeno/0.1';
 
 interface CDDBQueryResult {
   category: string;
@@ -48,7 +48,7 @@ export async function lookupFreeDBCandidates(disc: DiscInfo): Promise<MatchCandi
       totalLength.toString()
     ].join('+');
     
-    const queryUrl = `${GNUDB_BASE}?cmd=${queryParams}&hello=user+localhost+DubRipper+0.1&proto=6`;
+    const queryUrl = `${GNUDB_BASE}?cmd=${queryParams}&hello=user+localhost+Phomeno+0.1&proto=6`;
     console.log(`[FreeDB] Query URL: ${queryUrl}`);
     
     const queryResponse = await axios.get(queryUrl, {
@@ -110,7 +110,7 @@ export async function lookupFreeDBCandidates(disc: DiscInfo): Promise<MatchCandi
     
     for (const match of matches.slice(0, 3)) {
       try {
-        const readUrl = `${GNUDB_BASE}?cmd=cddb+read+${match.category}+${match.discid}&hello=user+localhost+DubRipper+0.1&proto=6`;
+        const readUrl = `${GNUDB_BASE}?cmd=cddb+read+${match.category}+${match.discid}&hello=user+localhost+Phomeno+0.1&proto=6`;
         const readResponse = await axios.get(readUrl, {
           headers: { 'User-Agent': USER_AGENT },
           timeout: 8000

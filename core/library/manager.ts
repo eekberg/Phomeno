@@ -9,7 +9,7 @@ import { LibraryIndexSchema, type LibraryEntry } from './schema';
 import { fetchCoverArt, extensionForMime } from '../tagging/coverArt';
 import type { MatchCandidate } from '../utils/contracts';
 
-const sidecarFileName = '.dubripper-release.json';
+const sidecarFileName = '.phomeno-release.json';
 const supportedAudioExtensions = new Set(['.mp3']);
 const artworkFileNames = ['cover.jpg', 'cover.jpeg', 'cover.png', 'folder.jpg', 'folder.jpeg', 'folder.png', 'front.jpg', 'front.jpeg', 'front.png'];
 

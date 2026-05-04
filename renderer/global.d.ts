@@ -12,7 +12,7 @@ import type { Session, Release } from '../core/session/schema';
 
 declare global {
   interface Window {
-    dubRipper: {
+    phomeno: {
       getSession(): Promise<Session>;
       getSessionSummary(): Promise<SessionSummary>;
       getLibraryEntries(): Promise<LibraryEntry[]>;

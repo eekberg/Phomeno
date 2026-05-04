@@ -20,8 +20,8 @@ type LibrarySaveState = {
   message: string | null;
 };
 
-const ripOptionsStorageKey = 'dubripper.rip-options';
-const libraryStorageKey = 'dubripper.library';
+const ripOptionsStorageKey = 'phomeno.rip-options';
+const libraryStorageKey = 'phomeno.library';
 
 function toLibraryEntry(release: Release): LibraryEntry {
   return {
@@ -48,7 +48,7 @@ function mergeLibraryEntries(currentEntries: LibraryEntry[], incomingReleases: R
 const defaultOptions: RipOptions = {
   format: 'mp3',
   addToDiscogsCollection: false,
-  libraryRoot: 'C:/Users/Public/Music/DubRipper Library',
+  libraryRoot: 'C:/Users/Public/Music/Phomeno Library',
   normalizeFeaturing: true,
   keepDiscogsGenres: true,
   preferCleanTitles: true,
@@ -56,7 +56,7 @@ const defaultOptions: RipOptions = {
 };
 
 export function useAppModel() {
-  const bridge = window.dubRipper;
+  const bridge = window.phomeno;
   const bridgeAvailable = typeof bridge !== 'undefined';
   const [stage, setStage] = useState<Stage>('insert');
   const [session, setSession] = useState<Session | null>(null);

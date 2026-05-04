@@ -1,14 +1,14 @@
 {
-  "name": "dubripper",
+  "name": "phomeno",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop CD ingestion workflow with JSON-first session exports.",
+  "description": "Desktop audio digitization workflow — CD ripping, vinyl/tape capture, metadata matching, and export.",
   "main": "dist/electron/main.js",
   "scripts": {
     "dev": "concurrently --kill-others --success first \"npm:dev:renderer\" \"npm:dev:node\" \"npm:dev:electron\"",
     "dev:renderer": "vite",
     "dev:node": "tsc -p tsconfig.node.json --watch",
-    "dev:electron": "wait-on tcp:5173 dist/electron/main.js dist/electron/preload.js && cross-env DUBRIPPER_DEV_SERVER_URL=http://localhost:5173 electron .",
+    "dev:electron": "wait-on tcp:5173 dist/electron/main.js dist/electron/preload.js && cross-env PHOMENO_DEV_SERVER_URL=http://localhost:5173 electron .",
     "build": "npm run build:renderer && npm run build:node",
     "build:renderer": "vite build",
     "build:node": "tsc -p tsconfig.node.json",
@@ -38,6 +38,7 @@
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
     "electron": "^35.2.1",
+    "electron-icon-builder": "^2.0.1",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "wait-on": "^8.0.3"
