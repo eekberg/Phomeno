@@ -643,7 +643,7 @@ export function LibraryView({ entries, bridgeAvailable, libraryRoot, saveState, 
                               className="library-editor__inline-input library-track-row__artist-input"
                               type="text"
                               value={track.artist ?? ''}
-                              placeholder={editableEntry.artist === 'Various Artists' ? 'Track artist (required)' : `Track artist (defaults to ${editableEntry.artist})`}
+                              placeholder={editableEntry.artist === 'Various Artists' ? 'Track artist (required)' : `${editableEntry.artist}`}
                               aria-label={`Artist for track ${track.track_number}`}
                               onChange={(event) =>
                                 updateDraft((entry) => ({

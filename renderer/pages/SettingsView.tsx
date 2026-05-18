@@ -8,7 +8,7 @@ interface SettingsViewProps {
 
 export function SettingsView({ options, onOptionsChange }: SettingsViewProps) {
   return (
-    <div className="view-stack">
+    <div className="view-stack settings-page">
       <section className="panel">
         <div className="panel__header">
           <div>

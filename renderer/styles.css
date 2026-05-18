@@ -77,6 +77,7 @@ select {
   flex-direction: column;
   gap: 0.75rem;
   min-height: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   padding: 0.75rem 1rem 1rem;
 }
@@ -874,7 +875,6 @@ select {
 .library-track-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
   overflow: auto;
   padding-right: 0.2rem;
   min-height: 0;
@@ -1383,6 +1383,26 @@ select {
   overflow: auto;
 }
 
+/* Settings page: one page-level scrollbar instead of per-panel scrollbars */
+.settings-page {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 0.2rem;
+  scrollbar-gutter: stable;
+}
+
+.settings-page > .panel {
+  overflow: visible;
+  min-height: auto;
+  flex-shrink: 0;
+}
+
+/* Digitize sidebar: the panel itself should not scroll, let the outer container handle it */
+.panel.discogs-sidebar {
+  overflow: visible;
+}
+
 .library-grid-panel,
 .library-editor-panel,
 .panel--inspector,
@@ -1683,9 +1703,6 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0;
-  max-height: 260px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 
 .discogs-track {
@@ -2106,6 +2123,44 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Scrolling overrides: maintain proper overflow behavior at all widths ── */
+
+/* Settings page should always have page-level scroll */
+@media (max-width: 1080px) {
+  .settings-page {
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: auto;
+  }
+  
+  .settings-page > .panel {
+    overflow: visible !important;
+  }
+}
+
+/* Digitize sidebar should expand naturally on narrow screens */
+@media (max-width: 1080px) {
+  .digitize-view {
+    min-height: auto;
+    overflow: visible;
+  }
+  
+  .digitize-sidebar {
+    overflow: visible;
+    min-height: auto;
+  }
+  
+  .panel.discogs-sidebar {
+    overflow: visible !important;
+  }
+  
+  .digitize-pipeline {
+    min-height: auto;
+    overflow: visible;
+  }
+}
+
 /* ── System requirements / external tools panel ─────────────────────────── */
 .tool-actions {
   display: flex;
@@ -2366,7 +2421,6 @@ select {
   width: auto;
   min-width: 4ch;
   max-width: 100%;
-  box-sizing: content-box;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
@@ -2404,7 +2458,7 @@ select {
 
 /* Inline chips: year / label / genres render side-by-side like the spans they replace */
 .library-editor__inline-input--year {
-  width: 6ch;
+  width: 8ch;
 }
 
 .library-editor__inline-input--label {
@@ -2419,7 +2473,7 @@ select {
 
 /* When editing, give the facts row some breathing space so the inputs don't collide */
 .library-editor__hero--editing .library-editor__facts {
-  gap: 0.5rem;
+  gap: 1rem;
   flex-wrap: wrap;
   align-items: center;
 }
