@@ -360,6 +360,12 @@ select {
   color: #d9f4ef;
 }
 
+.info-banner--actionable {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
 .panel-stack {
   display: flex;
   flex-direction: column;
@@ -883,6 +889,23 @@ select {
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--bg-softest);
+}
+
+.library-track-row--editing {
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+}
+
+.library-track-row__edit-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.library-track-row__artist {
+  color: var(--muted);
+  font-weight: normal;
+  margin-left: 0.35rem;
 }
 
 .button.library-track-row__preview {
@@ -2407,6 +2430,25 @@ select {
   width: 100%;
 }
 
+.library-editor__artist-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.library-editor__artist-row .library-editor__inline-input--artist {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.library-editor__various-btn {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
 /* ── Library editor: advanced metadata disclosure ────────────────────────── */
 .library-editor__advanced {
   margin-top: 1rem;
@@ -2471,3 +2513,128 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* === Library root destination bar === */
+.library-root-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+}
+
+.library-root-bar__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.library-root-bar__info .eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.library-root-bar__path {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: var(--text-primary, inherit);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.9rem;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.library-root-bar__path:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.library-root-bar__path:disabled {
+  cursor: default;
+  opacity: 0.5;
+  font-style: italic;
+  font-family: inherit;
+}
+
+/* === Path picker (input + Browse button) === */
+.path-picker {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.path-picker input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* === Rip destination preview on confirm panel === */
+.confirm-panel__destination {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.confirm-panel__destination .eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.confirm-panel__destination code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.85rem;
+  background: var(--surface-2, rgba(255, 255, 255, 0.05));
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+.confirm-panel__destination--warn {
+  color: var(--warning, #e0a857);
+  font-size: 0.85rem;
+}
+
+.library-root-bar__hint {
+  opacity: 0.55;
+  font-size: 0.75rem;
+  margin-top: 0.1rem;
+}
+
+/* Inline library root path next to the Library tab heading. */
+.library-root-inline {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  text-transform: none;
+  letter-spacing: 0;
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  vertical-align: bottom;
+}
+.library-root-inline:hover:not(:disabled) { text-decoration: underline; }
+.library-root-inline:disabled { cursor: default; opacity: 0.6; }

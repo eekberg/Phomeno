@@ -17,10 +17,15 @@ declare global {
       getSessionSummary(): Promise<SessionSummary>;
       getLibraryEntries(): Promise<LibraryEntry[]>;
       upsertLibraryEntry(entry: LibraryEntry): Promise<LibraryEntry[]>;
-      importLibraryFolder(): Promise<LibraryEntry[] | null>;
+      importLibraryFolder(): Promise<{ path: string; entries: LibraryEntry[] } | null>;
       pickLibraryArtwork(entryId: string): Promise<LibraryEntry[] | null>;
       refreshLibraryEntryFromDiscogs(entryId: string): Promise<LibraryEntry[]>;
       fetchLibraryArtworkOnline(entryId: string): Promise<{ entries: LibraryEntry[]; updated: boolean; sourceUrl?: string }>;
+      applyLibraryMetadataToFiles(entryId: string): Promise<{ entries: LibraryEntry[]; renamed: boolean; message: string }>;
+      rewriteLibraryTags(entryId: string): Promise<{ entries: LibraryEntry[]; written: boolean; message: string }>;
+      getDefaultLibraryRoot(): Promise<string>;
+      pickDirectory(currentPath?: string): Promise<string | null>;
+      revealPath(target: string): Promise<boolean>;
       resetSession(): Promise<Session>;
       minimizeWindow(): Promise<void>;
       toggleMaximizeWindow(): Promise<{ isMaximized: boolean }>;

@@ -113,6 +113,7 @@ export default function App() {
         <LibraryView
           entries={model.libraryEntries}
           bridgeAvailable={model.bridgeAvailable}
+          libraryRoot={model.options.libraryRoot}
           saveState={model.librarySaveState}
           onUpdateEntry={model.updateLibraryEntry}
           onImportFolder={model.importLibraryFolder}
@@ -120,6 +121,9 @@ export default function App() {
           onRefreshFromDiscogs={model.refreshLibraryEntryFromDiscogs}
           onFetchArtworkOnline={model.fetchLibraryArtworkOnline}
           onClearSaveState={model.clearLibrarySaveState}
+          onChangeLibraryRoot={model.changeLibraryRoot}
+          onRevealLibraryRoot={model.revealLibraryRoot}
+          onApplyMetadataToFiles={model.applyLibraryMetadataToFiles}
           player={player}
         />
       ) : null}
@@ -139,6 +143,8 @@ export default function App() {
           onSelect={model.selectMatch}
           onOptionsChange={model.setOptions}
           onStartRip={model.startRip}
+          onSelectManualCandidate={model.useManualCandidate}
+          onRipUnknown={model.ripUnknownDisc}
           onNavigateToSettings={() => setActiveView('settings')}
         />
       ) : null}

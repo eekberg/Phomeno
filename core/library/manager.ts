@@ -50,6 +50,17 @@ function sanitizeText(value: string | undefined, fallback: string): string {
   return normalized ? normalized : fallback;
 }
 
+// Strip filesystem-unsafe characters and tidy whitespace. Targets the
+// intersection of Windows / macOS / Linux constraints so the same folder name
+// works regardless of where the library lives.
+function sanitizeForFilesystem(value: string): string {
+  return value
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[. ]+|[. ]+$/g, '')
+    .slice(0, 180) || 'Untitled';
+}
+
 function inferTrackNumber(fileName: string, fallback: number): number {
   const match = fileName.match(/^(\d{1,2})/);
   return match ? Number(match[1]) : fallback;
@@ -172,10 +183,15 @@ async function writeEntryTags(entry: LibraryEntry): Promise<void> {
       continue;
     }
 
+    const trackArtist = track.artist && track.artist.trim().length > 0 ? track.artist.trim() : entry.artist;
     const updated = NodeID3.update(
       {
         title: track.title,
-        artist: entry.artist,
+        // TPE1 — "Contributing artists" in Windows Explorer / most players.
+        artist: trackArtist,
+        // TPE2 — "Album artist" (band/orchestra). Essential for compilations so all
+        // tracks group under one album entry in iTunes / Apple Music / MusicBee etc.
+        performerInfo: entry.artist,
         album: entry.album,
         year: entry.year ? String(entry.year) : undefined,
         genre: entry.genre?.join('/'),
@@ -497,8 +513,7 @@ export class LibraryManager {
     return { entries: this.entries, updated: true, sourceUrl: art.sourceUrl };
   }
 
-  async refreshFromDiscogs(entryId: string): Promise<LibraryEntry[]> {
-    const index = this.entries.findIndex((entry) => entry.id === entryId);
+  async refreshFromDiscogs(entryId: string): Promise<LibraryEntry[]> {    const index = this.entries.findIndex((entry) => entry.id === entryId);
     if (index < 0) {
       return this.entries;
     }
@@ -517,6 +532,167 @@ export class LibraryManager {
     await this.saveIndex();
     await this.saveSidecar(this.entries[index]);
     return this.entries;
+  }
+
+  /**
+   * Re-emit ID3 tags for every audio file in the entry from the current
+   * metadata, without touching folder or file names. Useful for upgrading
+   * older files written before TPE2 (album artist) was being emitted.
+   */
+  async rewriteTags(entryId: string): Promise<{ entries: LibraryEntry[]; written: boolean; message: string }> {
+    const index = this.entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) {
+      return { entries: this.entries, written: false, message: 'Entry not found.' };
+    }
+    try {
+      await writeEntryTags(this.entries[index]);
+      return { entries: this.entries, written: true, message: 'Tags rewritten for all tracks.' };
+    } catch (err) {
+      return {
+        entries: this.entries,
+        written: false,
+        message: err instanceof Error ? err.message : 'Failed to rewrite tags.'
+      };
+    }
+  }
+
+  /**
+   * Rename the entry's folder and audio files to match the current metadata.
+   * Folder becomes `Year - Album` (or just `Album` if no year) and files become
+   * `NN - Title.ext` — or `NN - Artist - Title.ext` when track-level artists
+   * differ from the album artist (i.e. compilations). Tags are re-written
+   * afterwards so on-disk filenames and embedded metadata stay in sync.
+   */
+  async applyMetadataToFiles(entryId: string): Promise<{ entries: LibraryEntry[]; renamed: boolean; message: string }> {
+    const index = this.entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) {
+      return { entries: this.entries, renamed: false, message: 'Entry not found.' };
+    }
+
+    const currentEntry = this.entries[index];
+    const currentFolder = currentEntry.path;
+    if (!(await fs.pathExists(currentFolder))) {
+      return { entries: this.entries, renamed: false, message: 'Source folder does not exist on disk.' };
+    }
+
+    const parentFolder = path.dirname(currentFolder);
+    const isCompilation = currentEntry.tracks.some(
+      (track) => track.artist && track.artist.trim() && track.artist.trim() !== currentEntry.artist
+    );
+
+    // --- Target folder name ---
+    const folderBaseName = currentEntry.year
+      ? `${currentEntry.year} - ${currentEntry.album}`
+      : currentEntry.album;
+    const desiredFolderName = sanitizeForFilesystem(folderBaseName);
+    let targetFolder = path.join(parentFolder, desiredFolderName);
+
+    // Avoid clobbering an unrelated existing folder.
+    if (path.resolve(targetFolder) !== path.resolve(currentFolder) && (await fs.pathExists(targetFolder))) {
+      let suffix = 2;
+      while (await fs.pathExists(path.join(parentFolder, `${desiredFolderName} (${suffix})`))) {
+        suffix += 1;
+      }
+      targetFolder = path.join(parentFolder, `${desiredFolderName} (${suffix})`);
+    }
+
+    const folderChanged = path.resolve(targetFolder) !== path.resolve(currentFolder);
+    if (folderChanged) {
+      await fs.move(currentFolder, targetFolder, { overwrite: false });
+    }
+    // --- Per-track filenames ---
+    const trackCount = currentEntry.tracks.length;
+    const padWidth = Math.max(2, String(trackCount).length);
+    const renamedTracks = await Promise.all(
+      currentEntry.tracks.map(async (track) => {
+        const currentFileAbs = path.isAbsolute(track.file)
+          ? // If sidecar path was absolute, rebase it onto the new folder via basename.
+            path.join(targetFolder, path.basename(track.file))
+          : path.join(targetFolder, track.file);
+        const ext = path.extname(currentFileAbs) || '.mp3';
+        const numberPart = String(track.track_number).padStart(padWidth, '0');
+        const titlePart = sanitizeForFilesystem(track.title || `Track ${track.track_number}`);
+        const artistPart = isCompilation && track.artist && track.artist.trim()
+          ? sanitizeForFilesystem(track.artist.trim())
+          : null;
+        const newBaseName = artistPart
+          ? `${numberPart} - ${artistPart} - ${titlePart}${ext}`
+          : `${numberPart} - ${titlePart}${ext}`;
+        let targetFileAbs = path.join(targetFolder, newBaseName);
+
+        if (path.resolve(currentFileAbs) !== path.resolve(targetFileAbs)) {
+          if (await fs.pathExists(targetFileAbs)) {
+            // Collision (e.g. two tracks resolving to the same name) — disambiguate.
+            const stem = path.parse(newBaseName).name;
+            let suffix = 2;
+            while (await fs.pathExists(path.join(targetFolder, `${stem} (${suffix})${ext}`))) {
+              suffix += 1;
+            }
+            targetFileAbs = path.join(targetFolder, `${stem} (${suffix})${ext}`);
+          }
+
+          if (await fs.pathExists(currentFileAbs)) {
+            await fs.rename(currentFileAbs, targetFileAbs);
+          }
+        }
+
+        return {
+          ...track,
+          file: path.relative(targetFolder, targetFileAbs)
+        };
+      })
+    );
+
+    // --- Update artwork path if it pointed inside the old folder ---
+    let nextArtworkPath = currentEntry.artworkPath;
+    if (folderChanged && nextArtworkPath) {
+      const relative = path.relative(currentFolder, nextArtworkPath);
+      if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+        nextArtworkPath = path.join(targetFolder, relative);
+      }
+    }
+
+    const updatedEntry: LibraryEntry = {
+      ...currentEntry,
+      path: targetFolder,
+      tracks: renamedTracks,
+      artworkPath: nextArtworkPath
+    };
+    this.entries[index] = updatedEntry;
+
+    // Re-write tags so embedded metadata reflects the canonical names too.
+    try {
+      await writeEntryTags(updatedEntry);
+    } catch (err) {
+      console.warn('[library] tag re-write after rename failed:', err);
+    }
+
+    await this.saveIndex();
+    await this.saveSidecar(updatedEntry);
+
+    // Defensive sweep: if anything (e.g. a racing debounced upsert) re-created
+    // the now-stale source folder while we were renaming, remove it as long as
+    // it only contains our own sidecars / index junk and no audio files.
+    if (folderChanged && (await fs.pathExists(currentFolder))) {
+      try {
+        const leftovers = await fs.readdir(currentFolder);
+        const hasAudio = leftovers.some((name) => supportedAudioExtensions.has(path.extname(name).toLowerCase()));
+        if (!hasAudio) {
+          await fs.remove(currentFolder);
+        }
+      } catch (err) {
+        console.warn('[library] could not clean up stale source folder', err);
+      }
+    }
+
+    const fileRenames = renamedTracks.filter((track, i) => track.file !== currentEntry.tracks[i].file).length;
+    const message = folderChanged
+      ? `Folder renamed to “${path.basename(targetFolder)}”, ${fileRenames} file(s) renamed.`
+      : fileRenames > 0
+        ? `${fileRenames} file(s) renamed.`
+        : 'Files already match metadata — nothing to do.';
+
+    return { entries: this.entries, renamed: folderChanged || fileRenames > 0, message };
   }
 
   private async saveIndex(): Promise<void> {

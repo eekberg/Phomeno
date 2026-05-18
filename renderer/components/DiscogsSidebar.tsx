@@ -11,6 +11,7 @@ interface DiscogsSidebarProps {
   options: RipOptions;
   onOptionsChange: (options: RipOptions) => void;
   bridgeAvailable: boolean;
+  onSelectManualCandidate?: (candidate: MatchCandidate) => void;
   onNavigateToSettings: () => void;
 }
 
@@ -127,6 +128,7 @@ export function DiscogsSidebar({
   options,
   onOptionsChange,
   bridgeAvailable,
+  onSelectManualCandidate,
   onNavigateToSettings
 }: DiscogsSidebarProps) {
   const [query, setQuery] = useState('');
@@ -172,24 +174,29 @@ export function DiscogsSidebar({
     setManualCandidate(candidate);
     setResults([]);
 
+    let enriched = candidate;
+
     // Fetch full tracklist if not already present
     if (bridgeAvailable && options.discogsToken && candidate.discogsReleaseId > 0 && candidate.tracks.length === 0) {
       try {
         const release = await window.phomeno.fetchDiscogsRelease(candidate.discogsReleaseId, options.discogsToken);
         if (release) {
-          setManualCandidate({
+          enriched = {
             ...candidate,
             tracks: release.tracks.map((t) => ({
               trackNumber: t.track_number,
               title: t.title,
               duration: t.duration
             }))
-          });
+          };
+          setManualCandidate(enriched);
         }
       } catch (fetchError) {
         console.error('Failed to fetch Discogs tracklist:', fetchError);
       }
     }
+
+    onSelectManualCandidate?.(enriched);
   };
 
   const clearSelection = () => {

@@ -254,19 +254,21 @@ ipcMain.handle('library:upsert', async (_event, entry: LibraryEntry) => libraryM
 ipcMain.handle('library:import-folder', async () => {
   const result = mainWindow
     ? await dialog.showOpenDialog(mainWindow, {
-        title: 'Choose music folder',
-        properties: ['openDirectory']
+        title: 'Choose library folder',
+        properties: ['openDirectory', 'createDirectory']
       })
     : await dialog.showOpenDialog({
-        title: 'Choose music folder',
-        properties: ['openDirectory']
+        title: 'Choose library folder',
+        properties: ['openDirectory', 'createDirectory']
       });
 
   if (result.canceled || result.filePaths.length === 0) {
     return null;
   }
 
-  return libraryManager.importFolder(result.filePaths[0]);
+  const chosenPath = result.filePaths[0];
+  const entries = await libraryManager.importFolder(chosenPath);
+  return { path: chosenPath, entries };
 });
 ipcMain.handle('library:pick-artwork', async (_event, entryId: string) => {
   const result = mainWindow
@@ -289,6 +291,36 @@ ipcMain.handle('library:pick-artwork', async (_event, entryId: string) => {
 });
 ipcMain.handle('library:refresh-discogs', async (_event, entryId: string) => libraryManager.refreshFromDiscogs(entryId));
 ipcMain.handle('library:fetch-artwork', async (_event, entryId: string) => libraryManager.fetchArtworkOnline(entryId));
+ipcMain.handle('library:apply-metadata-to-files', async (_event, entryId: string) =>
+  libraryManager.applyMetadataToFiles(entryId)
+);
+ipcMain.handle('library:rewrite-tags', async (_event, entryId: string) => libraryManager.rewriteTags(entryId));
+ipcMain.handle('app:default-library-root', async () => path.join(app.getPath('music'), 'DubRipper Library'));
+ipcMain.handle('app:pick-directory', async (_event, currentPath?: string) => {
+  const dialogOptions: Electron.OpenDialogOptions = {
+    title: 'Choose library folder',
+    properties: ['openDirectory', 'createDirectory'],
+    defaultPath: currentPath && currentPath.length > 0 ? currentPath : app.getPath('music')
+  };
+  const result = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+    : await dialog.showOpenDialog(dialogOptions);
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+
+  return result.filePaths[0];
+});
+ipcMain.handle('app:reveal-path', async (_event, target: string) => {
+  if (!target) return false;
+  try {
+    await shell.openPath(target);
+    return true;
+  } catch {
+    return false;
+  }
+});
 ipcMain.handle('session:reset', async () => sessionManager.reset());
 ipcMain.handle('disc:detect', async () => ripper.detectDisc());
 ipcMain.handle('tools:detect', async () => {

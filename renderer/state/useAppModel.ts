@@ -48,7 +48,9 @@ function mergeLibraryEntries(currentEntries: LibraryEntry[], incomingReleases: R
 const defaultOptions: RipOptions = {
   format: 'mp3',
   addToDiscogsCollection: false,
-  libraryRoot: 'C:/Users/Public/Music/Phomeno Library',
+  // Resolved at runtime from the OS (Electron app.getPath('music')); empty
+  // string means "not yet known" — the model fills it in on first load.
+  libraryRoot: '',
   normalizeFeaturing: true,
   keepDiscogsGenres: true,
   preferCleanTitles: true,
@@ -107,19 +109,46 @@ export function useAppModel() {
   }, [bridge, bridgeAvailable]);
 
   useEffect(() => {
-    try {
-      const savedOptions = window.localStorage.getItem(ripOptionsStorageKey);
-      if (savedOptions) {
-        setOptions({
-          ...defaultOptions,
-          ...JSON.parse(savedOptions)
-        });
+    let cancelled = false;
+    (async () => {
+      let restored: Partial<RipOptions> = {};
+      try {
+        const savedOptions = window.localStorage.getItem(ripOptionsStorageKey);
+        if (savedOptions) {
+          restored = JSON.parse(savedOptions);
+        }
+      } catch {
+        window.localStorage.removeItem(ripOptionsStorageKey);
       }
-    } catch {
-      window.localStorage.removeItem(ripOptionsStorageKey);
-    } finally {
+
+      let libraryRoot = restored.libraryRoot && restored.libraryRoot.length > 0
+        ? restored.libraryRoot
+        : '';
+
+      // Migrate stale Windows-shaped default seen in earlier versions.
+      if (libraryRoot === 'C:/Users/Public/Music/DubRipper Library') {
+        libraryRoot = '';
+      }
+
+      if (!libraryRoot && bridgeAvailable) {
+        try {
+          libraryRoot = await bridge.getDefaultLibraryRoot();
+        } catch {
+          libraryRoot = '';
+        }
+      }
+
+      if (cancelled) return;
+
+      setOptions({
+        ...defaultOptions,
+        ...restored,
+        libraryRoot
+      });
       setOptionsLoaded(true);
-    }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -284,6 +313,41 @@ export function useAppModel() {
         console.error('Failed to fetch Discogs tracklist:', fetchError);
       }
     }
+  };
+
+  const useManualCandidate = (candidate: MatchCandidate) => {
+    setMatches((current) => {
+      const exists = current.some((m) => m.matchId === candidate.matchId);
+      return exists
+        ? current.map((m) => (m.matchId === candidate.matchId ? candidate : m))
+        : [candidate, ...current];
+    });
+    setSelectedMatchId(candidate.matchId);
+    setStage('match');
+  };
+
+  const ripUnknownDisc = () => {
+    const sourceDisc = disc ?? (bridgeAvailable ? null : demoDisc);
+    if (!sourceDisc) {
+      setError('Detect a disc before ripping without identification.');
+      return;
+    }
+
+    const placeholder: MatchCandidate = {
+      matchId: `unknown:${sourceDisc.discId}`,
+      source: 'discogs',
+      score: 0,
+      discogsReleaseId: 0,
+      title: 'Unknown Album',
+      artist: 'Unknown Artist',
+      tracks: sourceDisc.tracks.map((track) => ({
+        trackNumber: track.number,
+        title: track.title && track.title.trim().length > 0 ? track.title : `Track ${track.number}`,
+        duration: track.durationSeconds
+      }))
+    };
+
+    useManualCandidate(placeholder);
   };
 
   const startRip = async () => {
@@ -489,9 +553,12 @@ export function useAppModel() {
       return;
     }
 
-    const nextEntries = await bridge.importLibraryFolder();
-    if (nextEntries) {
-      setLibraryEntries(nextEntries);
+    const result = await bridge.importLibraryFolder();
+    if (result) {
+      setLibraryEntries(result.entries);
+      // The chosen folder becomes the library root: rips will be written here
+      // and any audio already inside is now indexed.
+      setOptions((current) => ({ ...current, libraryRoot: result.path }));
     }
   };
 
@@ -506,6 +573,31 @@ export function useAppModel() {
 
   const clearLibrarySaveState = () => {
     setLibrarySaveState({ entryId: null, status: 'idle', message: null });
+  };
+
+  const changeLibraryRoot = async () => {
+    if (!bridgeAvailable) {
+      return;
+    }
+    try {
+      const picked = await bridge.pickDirectory(options.libraryRoot || undefined);
+      if (picked) {
+        setOptions({ ...options, libraryRoot: picked });
+      }
+    } catch (err) {
+      console.error('Failed to pick library directory', err);
+    }
+  };
+
+  const revealLibraryRoot = async () => {
+    if (!bridgeAvailable || !options.libraryRoot) {
+      return;
+    }
+    try {
+      await bridge.revealPath(options.libraryRoot);
+    } catch (err) {
+      console.error('Failed to reveal library directory', err);
+    }
   };
 
   const fetchLibraryArtworkOnline = async (entryId: string) => {
@@ -532,6 +624,69 @@ export function useAppModel() {
       });
     }
   };
+  const applyLibraryMetadataToFiles = async (entryId: string) => {
+    if (!bridgeAvailable) {
+      return;
+    }
+
+    // CRITICAL: if there's a pending debounced auto-save for this entry, the
+    // stored 'next entry' still has the OLD path. If it fires after the
+    // rename, upsertEntry will overwrite the freshly-renamed entry and write
+    // a sidecar back into the old folder (re-creating it). Flush it now.
+    const pendingTimer = librarySaveTimersRef.current[entryId];
+    if (pendingTimer) {
+      window.clearTimeout(pendingTimer);
+      delete librarySaveTimersRef.current[entryId];
+      const pending = libraryEntries.find((entry) => entry.id === entryId);
+      if (pending) {
+        try {
+          await bridge.upsertLibraryEntry(pending);
+        } catch (err) {
+          console.warn('Pre-rename flush failed', err);
+        }
+      }
+    }
+
+    setLibrarySaveState({ entryId, status: 'saving', message: 'Renaming files and folder…' });
+    try {
+      const result = await bridge.applyLibraryMetadataToFiles(entryId);
+      setLibraryEntries(result.entries);
+      setLibrarySaveState({
+        entryId,
+        status: result.renamed ? 'saved' : 'idle',
+        message: result.message
+      });
+    } catch (err) {
+      setLibrarySaveState({
+        entryId,
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Failed to rename files.'
+      });
+    }
+  };
+
+  const rewriteLibraryTags = async (entryId: string) => {
+    if (!bridgeAvailable) {
+      return;
+    }
+
+    setLibrarySaveState({ entryId, status: 'saving', message: 'Rewriting MP3 tags…' });
+    try {
+      const result = await bridge.rewriteLibraryTags(entryId);
+      setLibraryEntries(result.entries);
+      setLibrarySaveState({
+        entryId,
+        status: result.written ? 'saved' : 'error',
+        message: result.message
+      });
+    } catch (err) {
+      setLibrarySaveState({
+        entryId,
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Failed to rewrite tags.'
+      });
+    }
+  };
 
   return {
     stage,
@@ -550,6 +705,8 @@ export function useAppModel() {
     isBusy,
     error,
     selectMatch,
+    useManualCandidate,
+    ripUnknownDisc,
     setOptions,
     detectDisc,
     startRip,
@@ -560,6 +717,10 @@ export function useAppModel() {
     pickLibraryArtwork,
     refreshLibraryEntryFromDiscogs,
     fetchLibraryArtworkOnline,
-    clearLibrarySaveState
+    applyLibraryMetadataToFiles,
+    rewriteLibraryTags,
+    clearLibrarySaveState,
+    changeLibraryRoot,
+    revealLibraryRoot
   };
 }

@@ -28,14 +28,28 @@ export function DefaultSettingsPanel({ options, onOptionsChange }: DefaultSettin
           </select>
         </label>
 
-        <label className="field settings-grid__wide">
+        <div className="field settings-grid__wide">
           <span>Default save location</span>
-          <input
-            type="text"
-            value={options.libraryRoot}
-            onChange={(event) => onOptionsChange({ ...options, libraryRoot: event.target.value })}
-          />
-        </label>
+          <div className="path-picker">
+            <input
+              type="text"
+              value={options.libraryRoot}
+              onChange={(event) => onOptionsChange({ ...options, libraryRoot: event.target.value })}
+              placeholder="Where ripped discs are written"
+            />
+            <button
+              type="button"
+              className="button"
+              onClick={async () => {
+                if (typeof window.dubRipper === 'undefined') return;
+                const picked = await window.dubRipper.pickDirectory(options.libraryRoot);
+                if (picked) onOptionsChange({ ...options, libraryRoot: picked });
+              }}
+            >
+              Browse…
+            </button>
+          </div>
+        </div>
 
         <label className="field settings-grid__wide">
           <span>Discogs personal access token</span>

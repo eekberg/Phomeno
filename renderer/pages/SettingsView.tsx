@@ -30,15 +30,29 @@ export function SettingsView({ options, onOptionsChange }: SettingsViewProps) {
             </select>
           </label>
 
-          <label className="field settings-grid__wide">
+          <div className="field settings-grid__wide">
             <span>Library root folder</span>
-            <input
-              type="text"
-              value={options.libraryRoot}
-              onChange={(event) => onOptionsChange({ ...options, libraryRoot: event.target.value })}
-              placeholder="e.g. C:/Users/You/Music/Phomeno Library"
-            />
-          </label>
+            <div className="path-picker">
+              <input
+                type="text"
+                value={options.libraryRoot}
+                onChange={(event) => onOptionsChange({ ...options, libraryRoot: event.target.value })}
+                placeholder="Where ripped discs are written"
+              />
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  if (typeof window.dubRipper === 'undefined') return;
+                  const picked = await window.dubRipper.pickDirectory(options.libraryRoot);
+                  if (picked) onOptionsChange({ ...options, libraryRoot: picked });
+                }}
+              >
+                Browse…
+              </button>
+            </div>
+            <small className="field__hint">Defaults to your OS music folder. Each rip is saved under <code>{'<root>/Artist/Year - Album'}</code>.</small>
+          </div>
         </div>
       </section>
 

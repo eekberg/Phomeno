@@ -14,6 +14,7 @@ interface CdPaneProps {
   onSelect: (id: string) => void;
   onOptionsChange: (options: RipOptions) => void;
   onStartRip: () => void;
+  onRipUnknown: () => void;
 }
 
 export function CdPane({
@@ -27,7 +28,8 @@ export function CdPane({
   onDetect,
   onSelect,
   onOptionsChange,
-  onStartRip
+  onStartRip,
+  onRipUnknown
 }: CdPaneProps) {
   return (
     <div className="pane-stack">
@@ -39,18 +41,31 @@ export function CdPane({
       />
 
       {stage === 'match' && !isBusy && matches.length === 0 ? (
-        <div className="info-banner">
-          {options.discogsToken ? (
-            <>
-              No automatic matches found for this disc. The disc is readable, but it's not in the MusicBrainz database.
-              Use the <strong>Discogs search panel on the right</strong> to manually find your release by artist, album, or barcode.
-            </>
-          ) : (
-            <>
-              No catalog matches were found for this disc. Check that the disc is readable, or add a Discogs token
-              in Settings to broaden the search.
-            </>
-          )}
+        <div className="info-banner info-banner--actionable">
+          <div>
+            {options.discogsToken ? (
+              <>
+                No automatic matches found for this disc. The disc is readable, but it's not in the MusicBrainz database.
+                Use the <strong>Discogs search panel on the right</strong> to manually find your release by artist, album, or barcode
+                &mdash; or rip it now with placeholder metadata you can edit later from the Library.
+              </>
+            ) : (
+              <>
+                No catalog matches were found for this disc. Search Discogs on the right (needs a token in Settings),
+                or rip it now with placeholder metadata you can edit later from the Library.
+              </>
+            )}
+          </div>
+          <div className="button-row">
+            <button
+              type="button"
+              className="button"
+              disabled={!disc || disc.tracks.length === 0}
+              onClick={onRipUnknown}
+            >
+              Rip without identification
+            </button>
+          </div>
         </div>
       ) : null}
 

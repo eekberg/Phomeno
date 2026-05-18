@@ -3,6 +3,9 @@ import { z } from 'zod';
 export const TrackSchema = z.object({
   track_number: z.number().int().positive(),
   title: z.string().min(1),
+  // Optional per-track artist (for compilations / 'Various Artists' albums).
+  // When unset, the album artist applies to the track.
+  artist: z.string().optional(),
   duration: z.number().nonnegative(),
   file: z.string().min(1)
 });

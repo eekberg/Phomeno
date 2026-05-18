@@ -188,12 +188,34 @@ export function MatchRelease({
         </div>
 
         <div className="confirm-panel">
-          <p>
-            When this looks correct, start the rip for this disc. The files will use your saved default settings.
-          </p>
-          <button className="button button--primary" onClick={onStartRip} disabled={isBusy || !selectedMatchId}>
-            {isBusy ? 'Ripping disc…' : 'Rip This Disc'}
-          </button>
+          {(() => {
+            const selected = matches.find((m) => m.matchId === selectedMatchId);
+            const root = options.libraryRoot?.trim();
+            const destination = selected && root
+              ? `${root.replace(/[\\/]+$/, '')}/${selected.artist}/${selected.year ?? '0000'} - ${selected.title}`
+              : null;
+            return (
+              <>
+                {root ? (
+                  <p className="confirm-panel__destination">
+                    <span className="eyebrow">Saving to library folder</span>
+                    <code title={destination ?? root}>{destination ?? root}</code>
+                  </p>
+                ) : (
+                  <p className="confirm-panel__destination confirm-panel__destination--warn">
+                    No library folder configured. Set one in the Library tab or Settings before ripping.
+                  </p>
+                )}
+                <button
+                  className="button button--primary"
+                  onClick={onStartRip}
+                  disabled={isBusy || !selectedMatchId || !root}
+                >
+                  {isBusy ? 'Ripping disc…' : 'Rip This Disc'}
+                </button>
+              </>
+            );
+          })()}
         </div>
       </section>
     </section>

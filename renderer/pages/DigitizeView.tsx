@@ -22,6 +22,8 @@ interface DigitizeViewProps {
   onSelect: (id: string) => void;
   onOptionsChange: (options: RipOptions) => void;
   onStartRip: () => void;
+  onSelectManualCandidate: (candidate: MatchCandidate) => void;
+  onRipUnknown: () => void;
   onNavigateToSettings: () => void;
 }
 
@@ -39,6 +41,8 @@ export function DigitizeView({
   onSelect,
   onOptionsChange,
   onStartRip,
+  onSelectManualCandidate,
+  onRipUnknown,
   onNavigateToSettings
 }: DigitizeViewProps) {
   const [mode, setMode] = useState<DigitizeMode>('cd');
@@ -79,6 +83,7 @@ export function DigitizeView({
               onSelect={onSelect}
               onOptionsChange={onOptionsChange}
               onStartRip={onStartRip}
+              onRipUnknown={onRipUnknown}
             />
           ) : (
             <VinylTapePane />
@@ -92,6 +97,7 @@ export function DigitizeView({
             options={options}
             onOptionsChange={onOptionsChange}
             bridgeAvailable={bridgeAvailable}
+            onSelectManualCandidate={onSelectManualCandidate}
             onNavigateToSettings={onNavigateToSettings}
           />
         </aside>
